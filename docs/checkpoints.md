@@ -219,3 +219,11 @@ A separate SQLite walkthrough now seeds three fictional projects through the Rus
 The two-connection test rejected conflicting answers and invalid choices, preserved independent decisions across restart and reopened a decision without repeating the original allocations. Formatting, Clippy, deslop-please and the full check passed with 54 Rust tests and two Node tests.
 
 This checkpoint adds the backend only. No harness or provider ran. Next, connect the interactive workspace to these actions and surface progress and evidence in the board and graph.
+
+## Twenty-seventh checkpoint · One local dashboard
+
+Run **just walkthrough** and open [the local dashboard](http://127.0.0.1:4783/). Choose a project, switch between Board and Log Pose, inspect sample inputs and make a decision. Pause, resume and reopen update only the walkthrough database. Refresh reads live host counters and simulated allocations. The dashboard accepts bounded JSON commands from its own browser origin and checks the project revision.
+
+Formatting, Clippy, deslop-please and **just check** passed with 55 Rust and two Node tests. **just walkthrough-test** passed in headless Chromium. It exercised a stale second tab, offline controls, restart, reopen and pause/resume, and checked for page overflow at 320, 390, 768, 1024 and 1440 pixels. No physical Android device was tested.
+
+The graph uses sample inputs and verification is pending. A saved choice records intent only. Next, run deterministic local checks tied to the answer and invalidate them on revision changes.

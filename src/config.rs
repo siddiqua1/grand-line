@@ -5,8 +5,10 @@ mod doctor;
 pub use doctor::doctor;
 mod simulation;
 mod store;
-pub use simulation::{Action, Base, Claim, Handoff, Walkthrough};
+mod walkthrough;
+pub use simulation::{Base, Claim, Handoff};
 pub use store::Settings;
+pub use walkthrough::{Action, Walkthrough};
 
 const LIMIT: usize = 65536;
 

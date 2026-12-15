@@ -1,5 +1,5 @@
 //! The interactive demo owns a separate workspace. No command starts a harness.
-use super::{Claim, Decision, Result, Settings, balances, policy};
+use super::{Claim, Settings, simulation::Result};
 use rusqlite::{Transaction, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -47,7 +47,7 @@ impl Walkthrough {
         if !tx.query_row("SELECT EXISTS(SELECT 1 FROM demo_project)", [], |r| {
             r.get::<_, bool>(0)
         })? {
-            let config = super::super::validate(include_bytes!("../../../grand-line.toml"))?;
+            let config = super::validate(include_bytes!("../../grand-line.toml"))?;
             if tx.execute(
                 "UPDATE settings SET active=?1, revision=1 WHERE id=1 AND revision=0",
                 [config],
@@ -55,21 +55,14 @@ impl Walkthrough {
             {
                 return Err("Use a dedicated walkthrough database".into());
             }
-            let (revision, config) = policy(&tx)?;
-            let mut capacity = balances(&tx, SCENARIO, &config)?;
             for (project, points) in PROJECTS.into_iter().zip([45, 40, 15]) {
-                let claim = Claim {
+                Claim {
                     project,
                     unit: "prototype",
                     role: "implementation",
                     points,
-                };
-                if !matches!(
-                    claim.apply(&tx, SCENARIO, &config, revision, &mut capacity, None)?,
-                    Decision::Claimed { .. }
-                ) {
-                    return Err("Unable to allocate fixture work".into());
                 }
+                .allocate(&tx, SCENARIO)?;
                 tx.execute("INSERT INTO demo_project(project) VALUES(?1)", [project])?;
                 tx.execute(
                     "INSERT INTO demo_activity(project,revision,event) VALUES(?1,1,'prototype')",

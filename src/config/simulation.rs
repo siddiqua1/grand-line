@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, error::Error};
 
-type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+pub(super) type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 pub struct Claim<'a> {
     pub project: &'a str,
@@ -80,6 +80,15 @@ enum Decision {
 }
 
 impl Claim<'_> {
+    pub(super) fn allocate(&self, tx: &Transaction<'_>, scenario: &str) -> Result<()> {
+        let (revision, config) = policy(tx)?;
+        let mut capacity = balances(tx, scenario, &config)?;
+        match self.apply(tx, scenario, &config, revision, &mut capacity, None)? {
+            Decision::Claimed { .. } => Ok(()),
+            _ => Err("Expected a new allocation".into()),
+        }
+    }
+
     fn apply(
         &self,
         tx: &Transaction<'_>,
@@ -183,9 +192,7 @@ fn policy(tx: &Transaction<'_>) -> Result<(i64, Config)> {
 }
 
 mod handoff;
-mod walkthrough;
 pub use handoff::{Base, Handoff};
-pub use walkthrough::{Action, Walkthrough};
 
 impl Settings {
     /// Serialize claims and policy changes across CLI processes.
@@ -203,7 +210,11 @@ impl Settings {
         Ok(report)
     }
 
-    fn report(tx: &Transaction<'_>, scenario: &str, request: Option<Claim<'_>>) -> Result<Value> {
+    pub(super) fn report(
+        tx: &Transaction<'_>,
+        scenario: &str,
+        request: Option<Claim<'_>>,
+    ) -> Result<Value> {
         let (revision, config) = policy(tx)?;
         let mut balances = balances(tx, scenario, &config)?;
         let probes = super::doctor::cached(tx)?;

@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import test from 'node:test'
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const origin = 'http://127.0.0.1:4783'
+
+test('walkthrough keeps the winning answer across a stale tab and server restart', {timeout: 30000}, async t => {
+  const cwd = mkdtempSync(resolve('target/walkthrough-'))
+  let child
+  async function start() {
+    child = spawn(resolve('target/debug/grand-line'), ['walkthrough'], { cwd })
+    const [line] = await once(child.stdout, 'data', {signal: AbortSignal.timeout(3000)})
+    assert.match(String(line), /Grand Line walkthrough/)
+  }
+  async function stop() {
+    if (child?.exitCode === null && !child.signalCode) {
+      const done = once(child, 'exit')
+      child.kill()
+      await done
+    }
+  }
+  let browser
+  t.after(async () => {
+    await browser?.close()
+    await stop()
+    rmSync(cwd, {recursive: true})
+  })
+  await start()
+  browser = await chromium.launch()
+  const errors = []
+  const page = await browser.newPage()
+  const stale = await browser.newPage()
+  for (const tab of [page, stale]) {
+    tab.on('pageerror', error => errors.push(error.message))
+    tab.setDefaultTimeout(3000)
+    await tab.goto(origin)
+    await tab.getByText('3 awaiting', {exact:false}).waitFor()
+  }
+  await page.getByText('Log Pose').click()
+  await page.getByText('Inspect sample evidence').click()
+  await page.getByText(/Full text also/).waitFor()
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({width, height: 800})
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at ' + width)
+  }
+  await page.getByRole('button', {name:/Prefix index/}).click()
+  await page.getByText(/Saved locally/).waitFor()
+  await stale.getByRole('button', {name:/Full text/}).click()
+  await stale.getByText(/Action declined/).waitFor()
+  await stale.getByText('Prefix index selected', {exact:true}).first().waitFor()
+  await stop()
+  await page.getByText('Refresh', {exact:true}).click()
+  await page.getByText(/Could not confirm/).waitFor()
+  assert.ok(await page.getByText('Reopen decision').isDisabled())
+  await start()
+  await page.reload()
+  await page.getByText('Atlas · r2').waitFor()
+  await page.getByText('Reopen decision').click()
+  await page.getByText('Atlas · r3').waitFor()
+  await page.locator('nav a[href="#Relay"]').click()
+  await page.getByText('Pause', {exact:true}).click()
+  await page.getByText('Resume', {exact:true}).click()
+  await page.getByText('Relay · r3').waitFor()
+  assert.deepEqual(errors, [])
+})

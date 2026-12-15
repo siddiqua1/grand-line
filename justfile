@@ -6,6 +6,7 @@ check:
     node --check ui/prototype.js
     node --check ui/live.js
     node --check ui/capacity.js
+    node --check ui/walkthrough.js
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
     cargo test --locked --workspace
@@ -19,3 +20,10 @@ prototype:
 
 bench-poll:
     cargo test --locked --release --bin grand-line polling_leaves_populated_workspace_unchanged -- --nocapture
+
+walkthrough:
+    cargo run --locked -- walkthrough
+
+walkthrough-test:
+    cargo build --locked --target-dir target
+    node --test tests/walkthrough.mjs

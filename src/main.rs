@@ -1,3 +1,4 @@
+mod dashboard;
 mod host;
 #[cfg(test)]
 mod polling;
@@ -20,6 +21,7 @@ fn main() -> Outcome {
             println!("{}", serde_json::to_string(&monitor.sample())?);
             Ok(())
         }
+        Some("walkthrough") => dashboard::run(),
         Some("serve") => serve(View::Prototype(args.get(1).map(String::as_str))),
         Some("checkpoint") => {
             let mut db=Checkpoint::open(Path::new("grand-line-prototype.sqlite"))?;
@@ -58,7 +60,7 @@ fn main() -> Outcome {
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
         _ => Err(
-            "usage: grand-line host | simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
+            "usage: grand-line walkthrough | host | simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
                 .into(),
         ),
     }
