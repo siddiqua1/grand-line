@@ -208,6 +208,68 @@ function workflow(project) {
   container.append(view, info)
   return container
 }
+function historyRow(project, event) {
+  const row = item('li', null)
+  const newAtOpen = event.revision > project.revision - project.unread
+  const heading = 'r' + event.revision + ' · ' + eventLabel(project.name, event.event, event.choice)
+  row.append(item('strong', heading))
+  if (newAtOpen) row.append(item('b', 'New', 'new'))
+  const date = timestamp(event.observed_at)
+  date.textContent = date.title
+  row.append(date)
+  if (event.event === 'chosen') {
+    if (!event.evidence) row.append(item('small', 'Evidence unavailable for this contract'))
+    else {
+      const failed = event.evidence.checks.filter(check => !check.passed)
+      row.append(item('small', failed.length ? 'Failed · ' + failed.map(c => c.observed).join(', ') : 'Both sample checks passed', failed.length ? 'pending' : 'passed'))
+    }
+  }
+  return row
+}
+function openHistory(project) {
+  const dialog = byId('history')
+  const controller = new AbortController()
+  const workspace = state.workspace
+  const pages = [project.revision]
+  let page = 0
+  byId('history-title').textContent = project.name + ' history'
+  byId('history-summary').textContent = 'Through r' + project.revision + ' · ' + project.unread + ' unread when opened'
+  dialog.addEventListener('close', () => controller.abort(), {once:true})
+  dialog.showModal()
+  async function load(index) {
+    const status = byId('page-status')
+    const older = byId('older')
+    const newer = byId('newer')
+    const events = byId('events')
+    older.disabled = newer.disabled = true
+    status.textContent = 'Loading changes…'
+    events.replaceChildren()
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
+      const reply = await fetch('/api/history/' + project.name + '/' + pages[index], {signal})
+      if (!reply.ok) throw Error()
+      const data = await reply.json()
+      if (controller.signal.aborted) return
+      if (data.workspace !== workspace) throw Error()
+      page = index
+      const last = data.events.at(-1).revision
+      events.replaceChildren(...data.events.map(event => historyRow(project, event)))
+      events.scrollTop = 0
+      if (document.activeElement === document.body) events.focus({preventScroll:true})
+      status.textContent = 'Showing r' + pages[page] + ' through r' + last
+      pages[page + 1] = last - 1
+      older.disabled = last === 1
+      newer.disabled = page === 0
+    } catch {
+      if (!controller.signal.aborted) status.textContent = 'History unavailable. Close and refresh the walkthrough.'
+    }
+  }
+  byId('older').onclick = () => load(page + 1)
+  byId('newer').onclick = () => load(page - 1)
+  load(0)
+}
+byId('close-history').onclick = () => byId('history').close()
+
 function renderReview(project) {
   const {name, revision, choice, paused, evidence} = project
   const scenario = scenarios[name]
@@ -217,7 +279,7 @@ function renderReview(project) {
   head.append(title, action(paused ? 'Resume' : 'Pause', project, paused ? 'resume' : 'pause'))
   const reading = project.unread ? action('Mark as read', project, 'seen') : item('small', 'Read through r' + revision)
   reading.id = 'reading'
-  head.append(reading)
+  head.append(button('History', () => openHistory(review)), reading)
   const routing = allocation(name)
   const toggle = item('div', null, 'tabs')
   for (const [label, mode] of [['Board', false], ['Log Pose', true]]) {

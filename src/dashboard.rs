@@ -57,6 +57,17 @@ fn route(
                 include_str!("../ui/walkthrough.js").into(),
             ));
         }
+        (&Method::Get, path) if path.starts_with("/api/history/") => {
+            let (name, through) = path
+                .strip_prefix("/api/history/")
+                .ok_or(400u16)?
+                .split_once('/')
+                .ok_or(400u16)?;
+            let page = db
+                .history(name, through.parse().map_err(|_| 400u16)?)
+                .map_err(|_| 404u16)?;
+            return Ok(("application/json", page.to_string()));
+        }
         (&Method::Get, "/api/state") => db.snapshot().map_err(|_| 503u16)?,
         (&Method::Post, "/api/action") => {
             if !exact(request, "Origin", &format!("http://{HOST}")) {

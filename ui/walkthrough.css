@@ -103,5 +103,13 @@ main>.row h1{margin-right:auto}
 @media(max-width:370px){
   h1{font-size:1.1rem}
   #jump{font-size:.9rem}
-  #project-title{flex-basis:100%}
 }
+#history{width:min(500px,94vw);padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:inherit}
+#history::backdrop{background:#03080dc9}
+#history[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;max-height:90dvh;gap:8px}
+#events{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#events li{margin:0;padding:12px 0;border-top:1px solid var(--line)}
+#events time,#page-status{color:var(--muted);font-size:.875rem;display:block}
+#events .new{margin-left:8px}
+#history button:disabled{cursor:default}
+@media(max-width:520px){#project-title{flex-basis:100%}#review>.row button{padding-inline:7px}}

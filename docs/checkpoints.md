@@ -299,3 +299,11 @@ Cards show the age of the latest project event relative to the server's sample t
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** advanced one response's sample time by five minutes while leaving the project unchanged. The card aged without replacing its timestamp or moving keyboard focus. A real disconnect showed the stale label and absolute dates, followed by recovery after restart.
 
 Activity can include a pause or resume. It is distinct from passing evidence. Next, help returning users see the changes behind an unread count even after busier projects fill the recent activity list.
+
+## Thirty-seventh checkpoint · Project history
+
+Open **History** in a project to page through its changes ten at a time. Unread markers reflect the position at opening. Earlier decisions show their recorded result when the evidence matches the current sample contract. Opening history does not mark changes read. History queries use the project and revision index and leave the normal dashboard snapshot size unchanged.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. Rust recovered all 37 ordered revisions beyond the fleet feed, rejected invalid cursors and withheld damaged and expired evidence. **just walkthrough-test** opened Atlas at r15 on a 320-pixel viewport, advanced the project to r16 during review and navigated both ways without shifting pages. Escape restored focus and r16 remained unread.
+
+Each query is bounded but the saved database retains its history. The fixed local sample still has no real worker execution. Next, bring more local host diagnostics into the dashboard without launching any harness.

@@ -1352,6 +1352,11 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
     assert_eq!(report["projects"][1]["workflow"][2]["state"], "expired");
     assert_eq!(report["projects"][1]["workflow"][4]["state"], "blocked");
     assert_eq!(report["projects"][2]["evidence"]["passed"], true);
+    assert!(db.history("Relay", 4).unwrap()["events"][0]["evidence"].is_null());
+    assert!(db.history("Atlas", 4).unwrap()["events"][0]["evidence"].is_null());
+    let history = db.history("Prism", 4).unwrap();
+    assert_eq!(history["events"][0]["evidence"]["passed"], true);
+    assert_eq!(history["events"][2]["evidence"]["passed"], false);
 }
 
 #[test]
@@ -1386,6 +1391,27 @@ fn reading_one_project_cannot_hide_later_or_unrelated_work() {
     assert_eq!(report["activity"].as_array().unwrap().len(), 32);
     assert_eq!(report["projects"][0]["unread"], 36);
     assert_eq!(report["projects"][1]["latest"], "prototype");
+    assert!(db.history("Atlas", 38).is_err());
+    assert!(db.history("Atlas", 0).is_err());
+    assert!(db.history("Unknown", 1).is_err());
+    assert_eq!(
+        db.history("Relay", 1).unwrap()["events"][0]["event"],
+        "prototype"
+    );
+    let mut revisions = Vec::new();
+    for through in [37, 27, 17, 7] {
+        let page = db.history("Atlas", through).unwrap();
+        assert_eq!(page["workspace"], workspace);
+        let events = page["events"].as_array().unwrap();
+        assert!(events.len() <= 10);
+        revisions.extend(
+            events
+                .iter()
+                .map(|event| event["revision"].as_i64().unwrap()),
+        );
+    }
+    assert_eq!(revisions, (1..=37).rev().collect::<Vec<_>>());
+    assert_eq!(db.snapshot().unwrap(), report);
     let read = db.act(action(37, "seen")).unwrap();
     assert_eq!(read["projects"][0]["unread"], 0);
     assert_eq!(read["projects"][0]["revision"], 37);

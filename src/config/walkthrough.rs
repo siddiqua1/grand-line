@@ -97,6 +97,40 @@ impl Walkthrough {
         Ok(result)
     }
 
+    /// Inclusive revision cursor keeps older pages stable as new actions arrive.
+    pub fn history(&mut self, project: &str, through: i64) -> Result<Value> {
+        if !PROJECTS.contains(&project) || through < 1 {
+            return Err("Invalid history cursor".into());
+        }
+        let tx = self.0.transaction()?;
+        let workspace = workspace_id(&tx)?;
+        let rows = tx
+            .prepare_cached(
+                "SELECT a.revision,a.event,a.choice,a.observed_at,e.result
+             FROM demo_activity a
+             LEFT JOIN demo_evidence e ON e.project=a.project AND e.decision=a.revision
+                AND e.choice=a.choice AND e.contract=?3
+             WHERE a.project=?1 AND a.revision<=?2 ORDER BY a.revision DESC LIMIT 10",
+            )?
+            .query_map(params![project, through, checks::CONTRACT], |row| {
+                let choice: Option<u8> = row.get(2)?;
+                let evidence = validated_result(project, choice, row.get(4)?);
+                Ok(json!({
+                    "revision": row.get::<_,i64>(0)?, "event": row.get::<_,String>(1)?,
+                    "choice": choice, "observed_at": row.get::<_,i64>(3)?, "evidence": evidence
+                }))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if rows
+            .first()
+            .is_none_or(|event| event["revision"] != through)
+        {
+            return Err("Unknown history revision".into());
+        }
+        tx.commit()?;
+        Ok(json!({"workspace":workspace,"events":rows}))
+    }
+
     pub fn act(&mut self, action: Action) -> Result<Value> {
         let tx = self
             .0
@@ -161,6 +195,12 @@ impl Walkthrough {
     }
 }
 
+fn validated_result(name: &str, choice: Option<u8>, stored: Option<String>) -> Option<Value> {
+    let index = choice.filter(|_| PROJECTS.contains(&name))?;
+    let saved = serde_json::from_str::<Value>(&stored?).ok()?;
+    (saved == checks::run(name, index)).then_some(saved)
+}
+
 fn workspace_id(tx: &Transaction<'_>) -> Result<String> {
     let id: String = tx.query_row(
         "SELECT identity FROM demo_workspace WHERE id=1",
@@ -190,15 +230,7 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
             let choice: Option<u8> = row.get(3)?;
             let paused: bool = row.get(2)?;
             let stored: Option<String> = row.get(5)?;
-            let evidence = choice
-                .filter(|_| PROJECTS.contains(&name.as_str()))
-                .zip(stored)
-                .and_then(|(index, raw)| {
-                    let expected = checks::run(&name, index);
-                    serde_json::from_str::<Value>(&raw)
-                        .ok()
-                        .filter(|saved| saved == &expected)
-                });
+            let evidence = validated_result(&name, choice, stored);
             Ok(json!({
                 "unread":row.get::<_,i64>(6)?,"updated":row.get::<_,i64>(7)?,
                 "latest":row.get::<_,String>(8)?,
