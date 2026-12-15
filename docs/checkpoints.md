@@ -1,0 +1,25 @@
+# Return briefing · first build
+
+## Try these in two minutes
+
+1. **Fleet** — Find the project with a six-second heartbeat and no new evidence for 48 minutes. Open the proof behind a progress bullet. Is the stall obvious?
+2. **Focus** — Compare Board and Graph for Atlas, inspect an agent, then ask the coordinator about progress. Which view makes the next dependency clearer?
+3. **Inbox** — Choose an index strategy, review the next decision, then return to Atlas. Does the new state communicate enough without a transcript?
+4. **Capacity** — Change the reserve in Usage. Decide whether creative capacity should be a named reservation or a simple percentage.
+5. **Onboarding** — Try the pinned configuration in the [README](../README.md). Should initial setup offer a branch picker that resolves to an immutable revision?
+
+## Evidence so far
+
+- All 21 independent design reviews returned. [Findings and release conditions](review.md) explain the single-authority first milestone.
+- The UI worker exercised simulated interactions in Chromium at 320, 390, 768, 1024 and 1440 pixels before configuration wiring. Physical Android and human triage timing remain untested.
+- Pinned GitHub configuration successfully started the Rust server. HTTP checks matched both static assets and rejected an unrelated file. One Linux debug sample after serving the assets measured 2,780 KiB PSS and 5,144 KiB RSS. This is a static server baseline, excluding browser and agents.
+- The Codex adapter returned a primary window on the development host. No inference requested. Installed harness version probes are separate from sign-in and repository readiness.
+- Seven Rust tests passed, including restart after an interrupted claim, targeted event replay, protected capacity and configuration rejection. The demo does no external delivery. A completed probe is evidence of Git availability only.
+
+## Next build passes
+
+1. Connect one loopback client to a live local operation. Show an event cursor, progress vs heartbeat, a revision-bound decision and a verified result after restart. Keep simulated layouts available.
+2. Add explicit config activation and rollback, role routing, a quota reservation shared across attempts and a handoff fixture. Test duplicate claims and stale approvals.
+3. Prove process containment, timeouts, pause and reconciliation with a disposable local worker. Measure bounded writes and resident memory under ten simulated sessions.
+4. Add a small graph with dependency validation, addressed messages, reviewer evidence and a lighthouse. Add client continuity and mobile triage tests.
+5. Keep real model dispatch, remote control, production deployment, cross-machine consensus and durable knowledge exports gated until their safety and usability prerequisites are verified. Preserve decisions for owner review.

@@ -1,5 +1,5 @@
 use grand_line::{config, journal::Journal};
-use std::{env, error::Error, fs, path::Path, process::Command};
+use std::{env, error::Error, path::Path, process::Command};
 use tiny_http::{Header, Response, Server};
 
 type Outcome = Result<(), Box<dyn Error + Send + Sync>>;
@@ -7,7 +7,7 @@ type Outcome = Result<(), Box<dyn Error + Send + Sync>>;
 fn main() -> Outcome {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("serve") => serve(),
+        Some("serve") => serve(args.get(1).map(String::as_str)),
         Some("usage") => {
             println!("{}", grand_line::usage::codex()?);
             Ok(())
@@ -31,7 +31,7 @@ fn main() -> Outcome {
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
         _ => Err(
-            "usage: grand-line serve | usage | demo [scratch.sqlite] | doctor | config <source>"
+            "usage: grand-line serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
                 .into(),
         ),
     }
@@ -56,33 +56,29 @@ fn demo(path: &Path) -> Outcome {
     Ok(())
 }
 
-fn serve() -> Outcome {
+fn serve(source: Option<&str>) -> Outcome {
+    let settings = source
+        .map(config::preview)
+        .transpose()?
+        .unwrap_or_else(|| "{}".into());
+    let index = include_str!("../ui/index.html").replace(
+        "<head>",
+        &format!("<head><script>window.grandLine={settings}</script>"),
+    );
     let server = Server::http("127.0.0.1:4783")?;
     println!("Grand Line prototype at http://127.0.0.1:4783/");
     for request in server.incoming_requests() {
-        let path = request.url().split('?').next().unwrap_or("/");
-        let file = if path == "/" {
-            "index.html"
-        } else {
-            path.trim_start_matches('/')
+        let (mime, body) = match request.url().split('?').next().unwrap_or("/") {
+            "/" | "/index.html" => ("text/html", index.as_str()),
+            "/prototype.js" => ("text/javascript", include_str!("../ui/prototype.js")),
+            "/prototype.css" => ("text/css", include_str!("../ui/prototype.css")),
+            _ => {
+                let _ = request.respond(Response::empty(404));
+                continue;
+            }
         };
-        let mime = match file.rsplit_once('.').map(|(_, ext)| ext) {
-            Some("html") => "text/html; charset=utf-8",
-            Some("js") => "text/javascript; charset=utf-8",
-            Some("css") => "text/css; charset=utf-8",
-            _ => "",
-        };
-        if !mime.is_empty()
-            && file
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
-            && let Ok(data) = fs::read(Path::new("ui").join(file))
-        {
-            let header = Header::from_bytes("Content-Type", mime).unwrap();
-            let _ = request.respond(Response::from_data(data).with_header(header));
-        } else {
-            let _ = request.respond(Response::empty(404));
-        }
+        let header = Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap();
+        let _ = request.respond(Response::from_string(body).with_header(header));
     }
     Ok(())
 }

@@ -1,7 +1,42 @@
 # Grand Line
 
-A self-hosted workspace for one person directing a fleet of coding agents.
+A self-hosted workspace for one person directing a fleet of coding agents. Apache-2.0.
 
-Start with [the design](docs/design.md). The [prototype branch](../../tree/prototype) is for experiments before choosing the interface and validating execution. No production release yet.
+**Prototype branch.** Start with [checkpoints](docs/checkpoints.md), [product design](docs/design.md) and [adversarial review](docs/review.md). The experiments are independent. The UI uses fictional data.
 
-Apache-2.0
+## Try the interface
+
+Open **ui/index.html** from a local checkout, or run **just prototype** and open [the local workspace](http://127.0.0.1:4783/). Use the arrow keys or bottom switcher for Fleet, Focus and Inbox. Changes reset when you reload.
+
+## Configure from GitHub
+
+Start from [grand-line.toml](grand-line.toml) at the root of a public configuration repo. Pin a full commit. Preview the validated values first, then pass the same source to the server. Requires curl for remote sources. Use a local file for offline operation.
+
+```sh
+cargo run -- config grand-line.toml
+cargo run -- serve grand-line.toml
+```
+
+Try the published example with the following commands.
+
+```sh
+source_ref=github:siddiqua1/grand-line@e1c38a38ce1d856a5d095b6db14005ffc3cc36c0
+cargo run -- config "$source_ref"
+cargo run -- serve "$source_ref"
+```
+
+The UI applies the initial layout (focus opens Focus, review opens Inbox, others open Fleet) and Codex reserve. Role mappings are preview-only. Source data never runs as code. The server binds to loopback. Keep it private.
+
+## Try the Rust experiments
+
+```sh
+cargo run -- doctor
+cargo run -- usage
+cargo run -- demo scratch.sqlite
+cargo run -- demo scratch.sqlite
+just check
+```
+
+Doctor probes installed executable versions. Usage starts the installed Codex app server over stdio for a read-only rate-limit query and prints numeric window data. It requires an existing login. Demo uses synthetic balances and a real Git version probe. Run one demo process at a time with a disposable database. The second run shows saved events without repeating the completed probe. No argument uses in-memory storage.
+
+Use a current Rust toolchain with Clippy and rustfmt, a C compiler for bundled SQLite, Git, Node.js, just and deslop-please for the full check.
