@@ -1417,3 +1417,38 @@ fn reading_one_project_cannot_hide_later_or_unrelated_work() {
     assert_eq!(read["projects"][0]["revision"], 37);
     assert_eq!(read["activity"], report["activity"]);
 }
+
+#[test]
+fn concurrent_walkthrough_writers_choose_once() {
+    use grand_line::config::{ActionConflict, Walkthrough};
+    use std::{sync::Barrier, thread};
+    let ws = Workspace::new("walkthrough-concurrent");
+    let path = ws.0.join("demo.sqlite");
+    let mut first = Walkthrough::open(&path).unwrap();
+    let second = Walkthrough::open(&path).unwrap();
+    let before = first.snapshot().unwrap();
+    let barrier = Barrier::new(2);
+    let writer = |mut db: Walkthrough, index: u8| {
+        let action = serde_json::from_value(serde_json::json!({
+            "workspace":before["workspace"], "project":"Atlas", "revision":1, "command":{"choose":index}
+        })).unwrap();
+        barrier.wait();
+        db.act(action)
+    };
+    let results = thread::scope(|scope| {
+        let other = scope.spawn(|| writer(second, 1));
+        [writer(first, 0), other.join().unwrap()]
+    });
+    let winner = results.iter().position(Result::is_ok).unwrap();
+    assert!(
+        results[1 - winner]
+            .as_ref()
+            .unwrap_err()
+            .is::<ActionConflict>()
+    );
+    let after = Walkthrough::open(&path).unwrap().snapshot().unwrap();
+    assert_eq!(&after, results[winner].as_ref().unwrap());
+    assert_eq!(after["projects"][0]["choice"], winner);
+    assert_eq!(after["projects"][0]["evidence"]["passed"], winner == 1);
+    assert_eq!(after["capacity"], before["capacity"]);
+}

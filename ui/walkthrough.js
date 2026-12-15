@@ -366,6 +366,7 @@ function renderHost() {
 byId('host').onclick = () => byId('metrics').showModal()
 byId('close-metrics').onclick = () => byId('metrics').close()
 let poll
+let unconfirmed
 function showState(next, background, message) {
   if (state && state.workspace !== next.workspace) {
     offline = true
@@ -392,6 +393,10 @@ function showState(next, background, message) {
     if (focused) byId('focus').focus({preventScroll: true})
   }
   if (changed || recovered || !background) {
+    if (unconfirmed) {
+      message = 'Check ' + unconfirmed + ' history for the last action. No retry was sent. '
+      unconfirmed = null
+    }
     const waiting = state.projects.filter(p => !p.paused && p.choice === null).length
     const reviewCount = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
     byId('status').textContent = message + waiting + ' awaiting a decision · ' + reviewCount + ' for review'
@@ -420,7 +425,10 @@ async function sync(payload, background = false) {
   } catch {
     if (controller.signal.aborted) return
     offline = true
-    byId('status').textContent = 'Could not confirm local state. Refresh before acting.'
+    if (payload) unconfirmed = payload.project
+    byId('status').textContent = unconfirmed
+      ? 'Could not confirm the action on ' + unconfirmed + '. No retry was sent.'
+      : 'Could not confirm local state. Refresh before acting.'
     renderHost()
   } finally {
     if (background) poll = null

@@ -273,5 +273,25 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await page.getByText('Review latest').click()
   await page.getByText('Atlas · r16').waitFor()
   assert.equal((await (await fetch(origin + '/api/state')).json()).projects[0].unread, 15)
+  let submissions = 0
+  page.on('request', req => {
+    if (req.url() === origin + '/api/action') submissions++
+  })
+  await page.route('**/api/action', async route => {
+    const result = await route.fetch()
+    assert.equal(result.status(), 200)
+    await route.abort('failed')
+  }, {times:1})
+  await page.getByRole('button', {name:'Resume'}).click()
+  await page.getByText(/Could not confirm the action on Atlas/).waitFor()
+  assert.ok(await page.getByRole('button', {name:'Resume'}).isDisabled())
+  await page.clock.fastForward(5000)
+  await page.getByText(/Check Atlas history for the last action/).waitFor()
+  await page.getByText('Review latest').click()
+  await page.getByText('Atlas · r17').waitFor()
+  await page.getByRole('button', {name:'History'}).click()
+  await history.getByText('r17 · resumed').waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(submissions, 1)
   assert.deepEqual(errors, [])
 })

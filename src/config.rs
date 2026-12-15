@@ -8,7 +8,7 @@ mod store;
 mod walkthrough;
 pub use simulation::{Base, Claim, Handoff};
 pub use store::Settings;
-pub use walkthrough::{Action, Walkthrough};
+pub use walkthrough::{Action, ActionConflict, Walkthrough};
 
 const LIMIT: usize = 65536;
 

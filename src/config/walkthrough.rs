@@ -1,6 +1,6 @@
 //! The interactive demo owns a separate workspace. No command starts a harness.
 use super::{Claim, Settings, simulation::Result};
-use rusqlite::{Transaction, TransactionBehavior, params};
+use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -11,6 +11,17 @@ const SCENARIO: &str = "walkthrough";
 const PROJECTS: [&str; 3] = ["Atlas", "Relay", "Prism"];
 
 pub struct Walkthrough(rusqlite::Connection);
+
+#[derive(Debug)]
+pub struct ActionConflict;
+
+impl std::fmt::Display for ActionConflict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Action unavailable for this workspace or project revision")
+    }
+}
+
+impl std::error::Error for ActionConflict {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -144,13 +155,16 @@ impl Walkthrough {
             command,
         } = action;
         if workspace != workspace_id(&tx)? || !PROJECTS.contains(&project.as_str()) {
-            return Err("Walkthrough workspace or project changed".into());
+            return Err(ActionConflict.into());
         }
-        let (paused, choice): (bool, Option<u8>) = tx.query_row(
-            "SELECT paused,choice FROM demo_project WHERE project=?1 AND revision=?2",
-            params![project, revision],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
+        let (paused, choice): (bool, Option<u8>) = tx
+            .query_row(
+                "SELECT paused,choice FROM demo_project WHERE project=?1 AND revision=?2",
+                params![project, revision],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or(ActionConflict)?;
         let (event, next_paused, next_choice) = match command {
             Command::Seen => {
                 tx.execute(
@@ -181,7 +195,7 @@ impl Walkthrough {
             Command::Reopen if !paused && choice.is_some() => ("reopened", false, None),
             Command::Pause if !paused => ("paused", true, choice),
             Command::Resume if paused => ("resumed", false, choice),
-            _ => return Err("Action unavailable at this revision".into()),
+            _ => return Err(ActionConflict.into()),
         };
         tx.execute(
             "UPDATE demo_project SET revision=revision+1,paused=?2,choice=?3 WHERE project=?1",

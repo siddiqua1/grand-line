@@ -333,3 +333,11 @@ The latest decision lookup now has a partial SQLite index covering only chosen a
 The original p95 for this mixed workload was 12.15 ms. Two runs with the index measured 3.37 and 3.28 ms. The index added 4,096 bytes to this particular fixture. The server reported zero additional storage write bytes during the read workload. Tests confirmed unchanged database bytes and modification time, the correct history cursor and current evidence for the original answer at r2. Formatting, Clippy, deslop-please, **just check** (58 Rust and two Node tests) and **just walkthrough-test** passed.
 
 The benchmark uses ten HTTP readers on one machine. It excludes fixture writes, real agent sessions and browser rendering. Next, exercise competing writes and interrupted commits against the same durable walkthrough.
+
+## Forty-first checkpoint · Interrupted decisions
+
+An unavailable workspace write used to return the same HTTP conflict as a stale revision. A trigger rejecting an activity insert reproduced that error. Storage failures now return 503 without database details. A lost answer response disables writes until refresh, identifies the affected project and points to its history. The browser never resends the action automatically.
+
+Formatting, Clippy, deslop-please and **just check** passed with 59 Rust and two Node tests. The new Rust test starts two independent SQLite writers together and verifies the one surviving answer and evidence. **just walkthrough-test** passed both Chromium and process recovery tests. A separate reader held the old snapshot while a pending writer blocked new readers. Killing the test server then restarting restored the original snapshot. After two competing HTTP answers another kill and restart retained one answer, one check record and the same provider allocations. SQLite integrity checks passed. Chromium dropped a successful response and confirmed only one submission reached the server.
+
+This covers process interruption in the local rollback journal configuration. Power failure, filesystem damage and remote operations remain untested. Next, strengthen recovery guidance when diagnostics are needed on a narrow screen.

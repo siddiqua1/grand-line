@@ -18,10 +18,10 @@ export function walkthroughServer(t, profile) {
     if (!ready) throw Error('Walkthrough startup failed. Check that port 4783 is free.')
     return child.pid
   }
-  async function stop() {
+  async function stop(signal = 'SIGTERM') {
     if (child?.exitCode === null && !child.signalCode) {
       const done = once(child, 'exit')
-      child.kill()
+      child.kill(signal)
       await done
     }
   }

@@ -1,6 +1,6 @@
 //! Loopback-only controls for the disposable walkthrough workspace.
 use crate::{Outcome, host::Monitor};
-use grand_line::config::Walkthrough;
+use grand_line::config::{ActionConflict, Walkthrough};
 use std::{
     io::{Read, Write},
     path::Path,
@@ -87,7 +87,13 @@ fn route(
                 return Err(400);
             }
             let action = serde_json::from_slice(&body).map_err(|_| 400u16)?;
-            db.act(action).map_err(|_| 409u16)?
+            db.act(action).map_err(|err| {
+                if err.is::<ActionConflict>() {
+                    409u16
+                } else {
+                    503u16
+                }
+            })?
         }
         _ => return Err(404),
     };

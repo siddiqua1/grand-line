@@ -9,6 +9,7 @@ check:
     node --check ui/walkthrough.js
     node --check tests/walkthrough.mjs
     node --check tests/walkthrough-server.mjs
+    node --check tests/recovery.mjs
     node --check tests/bench-walkthrough.mjs
     node --check tests/bench-browser.mjs
     node --check tests/bench-history.mjs
@@ -35,6 +36,7 @@ walkthrough-scratch:
 walkthrough-test:
     cargo build --locked --target-dir target
     node --test tests/walkthrough.mjs
+    node --test tests/recovery.mjs
 
 bench-walkthrough:
     cargo build --release --locked --target-dir target
