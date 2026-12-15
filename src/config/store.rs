@@ -34,6 +34,12 @@ impl Settings {
             points INTEGER NOT NULL CHECK(points BETWEEN 1 AND 100),
             revision INTEGER NOT NULL, fallback INTEGER NOT NULL,
             PRIMARY KEY(scenario, project, unit)
+        );
+        CREATE TABLE IF NOT EXISTS simulated_handoff(
+            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
+            base TEXT NOT NULL, evidence TEXT NOT NULL, pending TEXT NOT NULL,
+            successor TEXT, PRIMARY KEY(scenario,project,unit),
+            UNIQUE(scenario,project,successor)
         );",
         )?;
         Ok(Self(db))

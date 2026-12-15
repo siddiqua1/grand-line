@@ -52,6 +52,21 @@ The first claim uses the available Antigravity capacity. The second follows the 
 
 Claims persist in the workspace settings database. Repeating the same scenario, project and unit returns the original route and policy revision without spending again. Changing its role or cost is rejected. Blocked units remain eligible for retry. Changing policy does not replenish spent points. Use a different scenario name for a fresh window.
 
+### Resume an interrupted unit on another provider
+
+Activate the current local example first. Use synthetic labels for the base revision, evidence and outstanding work. These labels are stored locally and passed as command arguments. Keep private content out of them.
+
+```sh
+cargo run -- simulate switch claim atlas index implementation 90
+cargo run -- simulate switch checkpoint atlas index base-1 unit-tests integration
+cargo run -- simulate switch resume atlas index base-1 finish 20
+cargo run -- simulate switch status
+```
+
+The original attempt keeps its 90 points on Antigravity. The resume command takes the source unit, expected base, fresh successor name and additional cost. It uses the same role and tries only providers later in the approved fallback order. Here Codex receives the remaining work. Repeating the command returns the original allocation. The capacity view shows which unit the new claim resumed.
+
+A blocked attempt leaves the checkpoint open. A changed base or policy revision prevents a new allocation. A completed handoff cannot be redirected. The simulator compares supplied labels only. It does not inspect Git, verify evidence or launch a harness.
+
 ### Watch the scenario
 
 Run **cargo run -- simulate morning serve** and open the [capacity dashboard](http://127.0.0.1:4783/). Stop other Grand Line servers on this port first. Issue claims from a second terminal in the same directory. Refresh manually or wait five seconds.

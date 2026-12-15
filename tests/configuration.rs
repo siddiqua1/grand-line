@@ -104,13 +104,15 @@ fn invalid_input_never_enters_saved_settings_or_diagnostics() {
 }
 
 impl Workspace {
-    fn simulate(&self, args: &[&str]) -> Value {
-        let output = Command::new(env!("CARGO_BIN_EXE_grand-line"))
-            .current_dir(&self.0)
+    fn simulation(&self, args: &[&str]) -> Command {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_grand-line"));
+        cmd.current_dir(&self.0)
             .args(["simulate", "trial"])
-            .args(args)
-            .output()
-            .unwrap();
+            .args(args);
+        cmd
+    }
+    fn simulate(&self, args: &[&str]) -> Value {
+        let output = self.simulation(args).output().unwrap();
         assert!(
             output.status.success(),
             "{}",
@@ -244,4 +246,111 @@ fn read_only_report_tracks_one_scenario_and_cannot_claim() {
     let other = reader.simulate("other", None).unwrap();
     assert_eq!(other["balances"]["codex"]["used"], 0);
     assert_eq!(other["projects"], serde_json::json!({}));
+}
+
+const SAVE: [&str; 6] = [
+    "checkpoint",
+    "atlas",
+    "index",
+    "base-1",
+    "unit-tests",
+    "integration",
+];
+const RESUME: [&str; 6] = ["resume", "atlas", "index", "base-1", "finish", "20"];
+
+#[test]
+fn concurrent_resumes_share_one_checkpoint_and_charge_once() {
+    let ws = Workspace::new("resume");
+    ws.activate_example();
+    ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
+    let saved = ws.simulate(&SAVE);
+    assert_eq!(saved["created"], true);
+    assert_eq!(ws.simulate(&SAVE)["created"], false);
+    let workers: Vec<_> = (0..5)
+        .map(|_| {
+            ws.simulation(&RESUME)
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let mut wins = 0;
+    for worker in workers {
+        let result = worker.wait_with_output().unwrap();
+        assert!(result.status.success());
+        let reply: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(reply["checkpoint"], saved["checkpoint"]);
+        assert_eq!(reply["source_provider"], "antigravity");
+        assert_eq!(reply["decision"]["provider"], "codex");
+        match reply["decision"]["state"].as_str() {
+            Some("claimed") => wins += 1,
+            Some("replay") => {}
+            _ => panic!("unexpected decision"),
+        }
+    }
+    assert_eq!(wins, 1);
+    let status = ws.simulate(&["status"]);
+    assert_eq!(
+        status["projects"]["atlas"],
+        serde_json::json!({"antigravity":90,"codex":20})
+    );
+    assert_eq!(status["recent"][0]["resumed_from"], "index");
+    assert!(!status.to_string().contains("unit-tests"));
+    for (i, value) in [(4, "other"), (5, "19")] {
+        let mut changed = RESUME;
+        changed[i] = value;
+        assert!(!ws.simulation(&changed).output().unwrap().status.success());
+    }
+    assert_eq!(ws.simulate(&["status"]), status);
+}
+
+#[test]
+fn handoff_rejects_conflicts_and_changed_policy_without_spend() {
+    let ws = Workspace::new("conflicts");
+    ws.activate_example();
+    assert!(!ws.simulation(&SAVE).output().unwrap().status.success());
+    ws.simulate(&["claim", "atlas", "index", "implementation", "10"]);
+    ws.simulate(&["claim", "atlas", "busy", "implementation", "20"]);
+    ws.simulate(&SAVE);
+    let initial = ws.simulate(&["status"]);
+    for (mut args, i, value) in [
+        (SAVE, 5, "revised"),
+        (RESUME, 3, "base-2"),
+        (RESUME, 4, "busy"),
+        (RESUME, 1, "other"),
+    ] {
+        args[i] = value;
+        assert!(!ws.simulation(&args).output().unwrap().status.success());
+    }
+    assert_eq!(ws.simulate(&["status"]), initial);
+    ws.activate_example();
+    assert!(!ws.simulation(&RESUME).output().unwrap().status.success());
+    assert_eq!(ws.simulate(&["status"])["balances"], initial["balances"]);
+}
+
+#[test]
+fn blocked_resume_keeps_checkpoint_and_never_returns_to_source() {
+    let ws = Workspace::new("blocked-resume");
+    ws.activate_example();
+    ws.simulate(&["claim", "atlas", "index", "implementation", "10"]);
+    ws.simulate(&["claim", "relay", "review", "review", "70"]);
+    ws.simulate(&SAVE);
+    let before = ws.simulate(&["status"]);
+    let blocked = ws.simulate(&RESUME);
+    assert_eq!(blocked["decision"]["state"], "blocked");
+    assert_eq!(blocked["decision"]["skipped"][0]["available"], 10);
+    assert_eq!(ws.simulate(&["status"]), before);
+    let mut smaller = RESUME;
+    smaller[5] = "10";
+    assert_eq!(ws.simulate(&smaller)["decision"]["provider"], "codex");
+    ws.simulate(&[
+        "checkpoint",
+        "atlas",
+        "finish",
+        "base-2",
+        "integration",
+        "delivery",
+    ]);
+    let result = ws.simulate(&["resume", "atlas", "finish", "base-2", "third", "1"]);
+    assert_eq!(result["decision"]["state"], "blocked");
 }

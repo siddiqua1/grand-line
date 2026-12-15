@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs::File, io::Read, process::Command};
 
 mod simulation;
 mod store;
-pub use simulation::Claim;
+pub use simulation::{Claim, Handoff};
 pub use store::Settings;
 
 const LIMIT: usize = 65536;

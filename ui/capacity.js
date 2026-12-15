@@ -39,7 +39,7 @@ function draw(report) {
     return line(project, detail)
   })
   field('projects').replaceChildren(...(projects.length ? projects : [node('p', 'No points used yet.')]))
-  const claims = report.recent.map(c => line(c.project + ' / ' + c.unit,
+  const claims = report.recent.map(c => line(c.project + ' / ' + c.unit + (c.resumed_from ? ' · Resumed from ' + c.resumed_from : ''),
     [c.role, c.provider, c.points + ' points', c.fallback ? 'Fallback' : 'Primary', 'Policy ' + c.revision].join(' · ')))
   field('recent').replaceChildren(...(claims.length ? claims : [node('p', 'No successful claims.')]))
 }

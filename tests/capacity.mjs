@@ -15,7 +15,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
     simulation: '<test>', active_revision: 2,
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
-    recent: [{project: 'Atlas', unit: 'index', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1}]
+    recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1}]
   }
   let available = true
   let tick
@@ -29,6 +29,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   })
   assert.equal(fields.scenario.textContent, '<test>')
   assert.match(fields.pools.children[0].children.at(-1).textContent, /short by 20/)
+  assert.match(fields.recent.children[0].children[0].textContent, /Resumed from scan/)
   assert.match(fields.recent.children[0].children[1].textContent, /Fallback · Policy 1/)
   const project = fields.projects.children[0]
   available = false

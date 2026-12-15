@@ -75,3 +75,11 @@ Capacity is synthetic, with one fixed window per scenario and provider. This exe
 The HTTP smoke test observed two claims including a fallback, excluded a second scenario even when requested by query string, and returned 503 after rollback to unconfigured defaults. Both other server modes returned 404 for the report. SQLite testing confirmed the dashboard connection cannot claim capacity. The gate passed 23 Rust tests and two Node tests. UI behavior was tested with a simulated DOM. Physical mobile rendering remains unverified.
 
 The report covers successful allocations only. No live provider was contacted. Next, model a mid-task handoff with a pinned checkpoint, explicit outstanding work and idempotent fallback accounting.
+
+## Ninth checkpoint · mid-task fallback
+
+[Run the handoff exercise](../README.md#resume-an-interrupted-unit-on-another-provider) and repeat the resume command. Compare the reported source provider, evidence, pending work and successor allocation. The capacity view identifies the source unit without exposing the checkpoint contents.
+
+Five concurrent CLI resumes produced one new allocation and four replays. The original 90 Antigravity points remained charged and Codex received 20 points once. Separate tests rejected mismatched bases, reused successor names, changed policy revisions and conflicting checkpoint contents. An over-budget resume left balances unchanged and allowed a smaller retry. The full gate passed 26 Rust tests and two Node tests.
+
+This is a synthetic transfer between claims. No account was contacted. References are caller-supplied labels. Next, verify a base and evidence against a disposable local repository before resuming, then expose blocked handoffs for reassessment. Keep external actions and autonomous harness execution gated.

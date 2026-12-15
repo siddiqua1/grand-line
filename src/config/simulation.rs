@@ -66,6 +66,25 @@ fn balances(
     Ok(result)
 }
 
+#[derive(Serialize)]
+#[serde(tag = "state", rename_all = "lowercase")]
+enum Decision {
+    Replay {
+        provider: String,
+        revision: i64,
+        fallback: bool,
+    },
+    Claimed {
+        provider: &'static str,
+        revision: i64,
+        fallback: bool,
+        skipped: Vec<Value>,
+    },
+    Blocked {
+        skipped: Vec<Value>,
+    },
+}
+
 impl Claim<'_> {
     fn apply(
         &self,
@@ -74,7 +93,8 @@ impl Claim<'_> {
         config: &Config,
         revision: i64,
         balances: &mut BTreeMap<String, Balance>,
-    ) -> Result<Value> {
+        after: Option<&str>,
+    ) -> Result<Decision> {
         let Claim {
             project,
             unit,
@@ -106,9 +126,11 @@ impl Claim<'_> {
             if role != prior_role || cost != points {
                 return Err("Unit already claimed with different role or cost".into());
             }
-            return Ok(
-                json!({"state":"replay","provider":provider,"revision":version,"fallback":fallback}),
-            );
+            return Ok(Decision::Replay {
+                provider,
+                revision: version,
+                fallback,
+            });
         }
 
         let key: Role = serde_json::from_value(json!(role)).map_err(|_| "Unknown role")?;
@@ -116,8 +138,13 @@ impl Claim<'_> {
             .profiles
             .get(&key)
             .ok_or("Role has no active profile")?;
-        let routes =
+        let mut routes =
             std::iter::once(primary).chain(config.fallbacks.get(&key).into_iter().flatten());
+        if let Some(provider) = after
+            && !routes.any(|route| route.name() == provider)
+        {
+            return Err("Source route is absent from the approved policy".into());
+        }
         let mut skipped = Vec::new();
         for route in routes {
             let provider = route.name();
@@ -135,13 +162,31 @@ impl Claim<'_> {
                 params![scenario,project,unit,role,provider,points,revision,fallback])?;
             balance.used += points;
             balance.available -= points;
-            return Ok(
-                json!({"state":"claimed","provider":provider,"revision":revision,"fallback":fallback,"skipped":skipped}),
-            );
+            return Ok(Decision::Claimed {
+                provider,
+                revision,
+                fallback,
+                skipped,
+            });
         }
-        Ok(json!({"state":"blocked","skipped":skipped}))
+        Ok(Decision::Blocked { skipped })
     }
 }
+
+fn policy(tx: &Transaction<'_>) -> Result<(i64, Config)> {
+    let (revision, raw): (i64, Option<String>) =
+        tx.query_row("SELECT revision,active FROM settings WHERE id=1", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
+    let raw = raw.ok_or("Activate a reviewed configuration before simulating")?;
+    let config: Config = serde_json::from_str(&raw).map_err(|_| "Invalid saved configuration")?;
+    validate_settings(&config)?;
+
+    Ok((revision, config))
+}
+
+mod handoff;
+pub use handoff::Handoff;
 
 impl Settings {
     /// Serialize claims and policy changes across CLI processes.
@@ -154,18 +199,13 @@ impl Settings {
         };
         let tx = self.0.transaction_with_behavior(mode)?;
 
-        let (revision, raw): (i64, Option<String>) =
-            tx.query_row("SELECT revision,active FROM settings WHERE id=1", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?;
-        let raw = raw.ok_or("Activate a reviewed configuration before simulating")?;
-        let config: Config =
-            serde_json::from_str(&raw).map_err(|_| "Invalid saved configuration")?;
-        validate_settings(&config)?;
+        let (revision, config) = policy(&tx)?;
         let mut balances = balances(&tx, scenario, &config)?;
         let decision = match request {
-            Some(claim) => claim.apply(&tx, scenario, &config, revision, &mut balances)?,
-            None => Value::Null,
+            Some(claim) => {
+                Some(claim.apply(&tx, scenario, &config, revision, &mut balances, None)?)
+            }
+            None => None,
         };
         let mut projects = BTreeMap::<String, BTreeMap<String, u8>>::new();
         {
@@ -183,8 +223,10 @@ impl Settings {
         }
         let recent = tx
             .prepare(
-                "SELECT project, unit, role, provider, points, revision, fallback
-             FROM simulated_claim WHERE scenario=?1 ORDER BY rowid DESC LIMIT 10",
+                "SELECT c.project, c.unit, c.role, c.provider, c.points, c.revision, c.fallback, h.unit
+             FROM simulated_claim c LEFT JOIN simulated_handoff h
+             ON h.scenario=c.scenario AND h.project=c.project AND h.successor=c.unit
+             WHERE c.scenario=?1 ORDER BY c.rowid DESC LIMIT 10",
             )?
             .query_map([scenario], |row| {
                 Ok(json!({
@@ -194,7 +236,8 @@ impl Settings {
                     "provider": row.get::<_,String>(3)?,
                     "points": row.get::<_,u8>(4)?,
                     "revision": row.get::<_,i64>(5)?,
-                    "fallback": row.get::<_,bool>(6)?
+                    "fallback": row.get::<_,bool>(6)?,
+                    "resumed_from": row.get::<_,Option<String>>(7)?
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
