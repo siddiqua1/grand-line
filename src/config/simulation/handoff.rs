@@ -22,7 +22,59 @@ pub enum Base<'a> {
     Repository(&'a Path),
 }
 
+fn clear_failure(
+    tx: &rusqlite::Transaction<'_>,
+    scenario: &str,
+    project: &str,
+    unit: &str,
+) -> Result<()> {
+    tx.execute(
+        "DELETE FROM simulated_inspection_failure
+        WHERE scenario=?1 AND project=?2 AND unit=?3",
+        params![scenario, project, unit],
+    )?;
+    Ok(())
+}
+
 impl Settings {
+    fn inspect_resume(
+        &self,
+        scenario: &str,
+        project: &str,
+        unit: &str,
+        repo: &Path,
+    ) -> Result<evidence::Pin> {
+        // Snapshot the target before Git I/O without holding the SQLite writer.
+        let (base, blob): (String, String) = self
+            .0
+            .query_row(
+                "SELECT base,evidence FROM simulated_handoff
+             WHERE scenario=?1 AND project=?2 AND unit=?3 AND substr(base,1,4)='git:'",
+                params![scenario, project, unit],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?
+            .ok_or("Missing Git checkpoint")?;
+        let result = evidence::inspect(repo, project, unit).and_then(|pin| {
+            if pin.base != base || pin.evidence != blob {
+                return Err("Git snapshot differs from checkpoint".into());
+            }
+            Ok(pin)
+        });
+        if result.is_err() {
+            self.0.execute(
+                "INSERT INTO simulated_inspection_failure(scenario,project,unit,revision)
+                 SELECT a.scenario,a.project,a.unit,a.revision
+                 FROM simulated_contract a JOIN simulated_handoff h USING(scenario,project,unit)
+                 WHERE a.scenario=?1 AND a.project=?2 AND a.unit=?3 AND h.successor IS NULL
+                   AND a.base=h.base AND a.blob=h.evidence AND h.base=?4 AND h.evidence=?5
+                 ON CONFLICT DO NOTHING",
+                params![scenario, project, unit, base, blob],
+            )?;
+        }
+        result
+    }
+
     pub fn checkpoint_git(
         &mut self,
         scenario: &str,
@@ -100,6 +152,7 @@ impl Settings {
             }
         }
         if let Some(record) = record {
+            clear_failure(&tx, scenario, project, unit)?;
             let local = record.verified.len();
             tx.execute(
                 "INSERT INTO simulated_verification(scenario,project,unit,revision,local,reported)
@@ -136,7 +189,7 @@ impl Settings {
             }
             Base::Label(label) => (label, None),
             Base::Repository(repo) => {
-                pin = evidence::inspect(repo, project, unit)?;
+                pin = self.inspect_resume(scenario, project, unit, repo)?;
                 (pin.base.as_str(), Some(&pin))
             }
         };
@@ -207,6 +260,9 @@ impl Settings {
                     params![scenario, project, unit, successor],
                 )?;
             }
+        }
+        if observed.is_some() {
+            clear_failure(&tx, scenario, project, unit)?;
         }
         tx.commit()?;
         Ok(

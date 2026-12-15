@@ -422,7 +422,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let original = ws.simulate(&["status"]);
     assert_eq!(
         original["pending_handoffs"],
-        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"verification":{"local":0,"reported":1}}])
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"verification":{"local":0,"reported":1}}])
     );
     assert!(!original.to_string().contains(base));
     let mut bypass = RESUME;
@@ -446,7 +446,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
             .status
             .success()
     );
-    assert_eq!(ws.simulate(&["status"]), original);
+    assert_inspection_failed(&ws, original);
 
     ws.git(&["restore", "--staged", "grand-line-evidence.json"]);
     let reply = ws.simulate(&RESUME_GIT);
@@ -473,7 +473,7 @@ fn unchanged_artifact_on_different_commit_is_stale() {
             .status
             .success()
     );
-    assert_eq!(ws.simulate(&["status"]), original);
+    assert_inspection_failed(&ws, original);
 }
 
 #[test]
@@ -627,7 +627,7 @@ fn git_checkpoint_recomputes_builtin_config_before_save_and_resume() {
             .status
             .success()
     );
-    assert_eq!(ws.simulate(&["status"]), before);
+    assert_inspection_failed(&ws, before);
     ws.git(&["restore", "--staged", "grand-line.toml"]);
     ws.simulate(&RESUME_GIT);
     assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
@@ -658,4 +658,40 @@ fn legacy_checkpoint_needs_reinspection_to_show_verification_counts() {
         reader.simulate("other", None).unwrap()["pending_handoffs"],
         serde_json::json!([])
     );
+}
+
+fn assert_inspection_failed(ws: &Workspace, mut prior: Value) {
+    prior["pending_handoffs"][0]["inspection_failed"] = Value::Bool(true);
+    assert_eq!(ws.simulate(&["status"]), prior);
+}
+
+#[test]
+fn failed_git_inspection_is_scoped_and_clears_on_recheck() {
+    let ws = Workspace::fixture("inspection-warning");
+    ws.simulate(&SAVE_GIT);
+    let original = ws.simulate(&["status"]);
+    let mut missing = RESUME_GIT;
+    missing[3] = "private-path-marker";
+    for _ in 0..2 {
+        assert!(!ws.simulation(&missing).output().unwrap().status.success());
+        assert_inspection_failed(&ws, original.clone());
+    }
+    assert!(
+        !fs::read(ws.0.join("grand-line-settings.sqlite"))
+            .unwrap()
+            .windows(missing[3].len())
+            .any(|part| part == missing[3].as_bytes())
+    );
+    ws.simulate(&SAVE_GIT);
+    assert_eq!(ws.simulate(&["status"]), original);
+    assert!(!ws.simulation(&missing).output().unwrap().status.success());
+    let mut expensive = RESUME_GIT;
+    expensive[5] = "90";
+    assert_eq!(ws.simulate(&expensive)["decision"]["state"], "blocked");
+    assert_eq!(ws.simulate(&["status"]), original);
+    assert!(!ws.simulation(&missing).output().unwrap().status.success());
+    ws.simulate(&["approve-contract", "atlas", "index", "1", "unit"]);
+    let pending = ws.simulate(&["status"]);
+    assert_eq!(pending["pending_handoffs"][0]["inspection_failed"], false);
+    assert_eq!(pending["pending_handoffs"][0]["needs_evidence"], true);
 }

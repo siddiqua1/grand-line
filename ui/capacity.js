@@ -39,6 +39,7 @@ function draw(report) {
     const reasons = []
     if (changed) reasons.push('Policy changed · reassess before resuming')
     if (item.needs_evidence) reasons.push(item.contract ? 'Refresh evidence for contract ' + item.contract : 'Approve a contract and refresh evidence')
+    if (item.inspection_failed) reasons.push('Resume inspection failed · Check the repository and retry')
     const action = reasons.join(' · ') || 'Awaiting resume'
     let history = ''
     if (item.git && !item.needs_evidence) {

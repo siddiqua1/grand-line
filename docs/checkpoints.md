@@ -115,3 +115,11 @@ Only this named check runs locally. Other results remain self-reported. The chec
 A disposable database test removed the history table to simulate an upgrade. A failed recheck left history unknown. A successful repeat restored counts through an already open read-only connection without consuming capacity. Tests also covered mixed results, a revised contract, scenario isolation and dashboard rendering. Formatting, Clippy, deslop-please and the full check passed with 33 Rust tests and two Node tests.
 
 The counts describe the checkpoint snapshot. Dashboard refreshes do not inspect the worktree. No live agents or providers ran. Next, distinguish a failed resume inspection from an untouched pending handoff without persisting raw errors or paths.
+
+## Fourteenth checkpoint · Failed resume inspections
+
+[Watch a pending Git handoff](../README.md#watch-the-scenario). A missing repository, changed commit or failed artifact check now flags the pending handoff across restarts. The warning is tied to the contract revision. Repeating the same failure records one marker without storing the path or diagnostic. A successful checkpoint recheck clears it. A new contract requests fresh evidence instead.
+
+Fixture tests covered repeated missing paths, changed HEAD, staged and unstaged drift, configuration drift, rechecks and an inspected retry blocked by capacity. Rejections preserved balances and checkpoint counts. The dashboard test checked the warning text and retained historical counts. Formatting, Clippy, deslop-please and the full check passed with 34 Rust tests and two Node tests.
+
+The dashboard reports a past inspection failure. It cannot detect a repair until another check runs. No live provider or agent ran. Next, surface a capacity-blocked transfer with its requested points and current shortfall so the operator can distinguish it from work awaiting a first attempt.

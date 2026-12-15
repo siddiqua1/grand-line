@@ -15,7 +15,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
     simulation: '<test>', active_revision: 2,
     pending_handoffs: [{project: 'Atlas', unit: 'scan', revision: 1, git: true},
       {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true, verification: null},
-      {project: 'Atlas', unit: 'mixed', revision: 2, git: true, verification: {local: 1, reported: 2}},
+      {project: 'Atlas', unit: 'mixed', revision: 2, git: true, inspection_failed: true, verification: {local: 1, reported: 2}},
       {project: 'Atlas', unit: 'manual', revision: 2, git: true, verification: {local: 0, reported: 1}},
       {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null}],
     projects: { Atlas: { codex: 70 } },
@@ -42,6 +42,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   const details = fields.pending.children.map(row => row.children[1].textContent)
   assert.match(details[0], /Verification history unavailable/)
   assert.doesNotMatch(details[1], /verified locally|history unavailable/)
+  assert.match(details[2], /Resume inspection failed/)
+  assert.doesNotMatch(details[2], /Awaiting resume/)
+  assert.match(fields.pending.children[2].className, /warning/)
   assert.match(details[2], /1 verified locally · 2 self-reported/)
   assert.match(details[3], /0 verified locally · 1 self-reported/)
   assert.doesNotMatch(details[4], /verified locally|history unavailable/)

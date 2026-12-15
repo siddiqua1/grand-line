@@ -102,6 +102,8 @@ Run **cargo run -- simulate morning serve** and open the [capacity dashboard](ht
 
 For the Git exercise, run **cargo run -- simulate pinned serve** between checkpoint and resume. Pending Git handoffs show counts of locally verified and self-reported checks at checkpoint time. Refresh reads stored counts without inspecting the checkout. Changing the contract hides previous counts until new evidence passes. If history is unavailable after an upgrade, repeat the original **checkpoint-git** command to recheck the same snapshot.
 
+If **resume-git** cannot inspect the repository or the snapshot differs, the pending handoff shows **Resume inspection failed**. Check the repository path, HEAD, staged files and working files. Repeat **checkpoint-git** with the original arguments to clear the warning without allocating capacity, or retry **resume-git**. A valid retry clears the warning even when capacity blocks the transfer. The dashboard retains the original checkpoint counts for context.
+
 The dashboard shows only the named scenario. It displays the current policy, synthetic balances, project totals and the ten latest successful allocations. Each claim retains its original policy revision and fallback flag. A reserve shortfall means earlier allocations left less than the current policy protects. The CLI still reports individual blocked attempts. Neither the read-only dashboard nor its report endpoint queries a live account.
 
 ## Try the Rust experiments
