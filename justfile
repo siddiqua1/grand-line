@@ -30,6 +30,9 @@ bench-poll:
 walkthrough:
     cargo run --locked -- walkthrough
 
+catch-up:
+    cargo run --locked -- walkthrough --catch-up
+
 walkthrough-scratch:
     cargo run --locked -- walkthrough --scratch
 

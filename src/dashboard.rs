@@ -8,37 +8,40 @@ use std::{
 };
 use tiny_http::{Header, Method, Request, Response, Server};
 
-const USAGE: &str = "usage: grand-line walkthrough [--scratch] [--port <number>]";
+const USAGE: &str = "usage: grand-line walkthrough [--scratch | --catch-up] [--port <number>]";
 
-fn options(args: &[String]) -> Result<(bool, u16), &'static str> {
-    let mut scratch = false;
+#[derive(Debug, PartialEq)]
+enum Mode {
+    Saved,
+    Scratch,
+    CatchUp,
+}
+
+fn options(args: &[String]) -> Result<(Mode, u16), &'static str> {
+    let mut mode = Mode::Saved;
     let mut port = None;
     let mut args = args.iter();
     while let Some(flag) = args.next() {
         match flag.as_str() {
-            "--scratch" if !scratch => scratch = true,
+            "--scratch" if mode == Mode::Saved => mode = Mode::Scratch,
+            "--catch-up" if mode == Mode::Saved => mode = Mode::CatchUp,
             "--port" if port.is_none() => {
                 port = Some(args.next().ok_or(USAGE)?.parse().map_err(|_| USAGE)?)
             }
             _ => return Err(USAGE),
         }
     }
-    Ok((scratch, port.unwrap_or(4783)))
+    Ok((mode, port.unwrap_or(4783)))
 }
 
 pub fn run(args: &[String]) -> Outcome {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
         println!(
-            "{USAGE}\nSaves demo state to grand-line-walkthrough.sqlite in the working directory.\n--scratch  Keep changes in memory until exit.\n--port     Loopback port (default 4783). Use 0 to choose an available port."
+            "{USAGE}\nSaves demo state to grand-line-walkthrough.sqlite in the working directory.\n--scratch  Keep changes in memory until exit.\n--catch-up Start or resume mixed sample outcomes in grand-line-catch-up.sqlite.\n--port     Loopback port (default 4783). Use 0 to choose an available port."
         );
         return Ok(());
     }
-    let (scratch, port) = options(args)?;
-    let (path, mode) = if scratch {
-        (":memory:", "temporary, discarded on exit")
-    } else {
-        ("grand-line-walkthrough.sqlite", "saved locally")
-    };
+    let (mode, port) = options(args)?;
     let server = Server::http((std::net::Ipv4Addr::LOCALHOST, port)).map_err(|error| {
         format!("Cannot listen on 127.0.0.1:{port} ({error}). Try walkthrough --port 0.")
     })?;
@@ -47,10 +50,23 @@ pub fn run(args: &[String]) -> Outcome {
         .to_ip()
         .ok_or("Expected loopback address")?
         .to_string();
-    let mut db = Walkthrough::open(Path::new(path))?;
+    let (mut db, description) = match mode {
+        Mode::Saved => (
+            Walkthrough::open(Path::new("grand-line-walkthrough.sqlite"))?,
+            "saved locally",
+        ),
+        Mode::Scratch => (
+            Walkthrough::open(Path::new(":memory:"))?,
+            "temporary, discarded on exit",
+        ),
+        Mode::CatchUp => (
+            Walkthrough::open_catch_up(Path::new("grand-line-catch-up.sqlite"))?,
+            "catch-up exercise, saved locally",
+        ),
+    };
     let mut monitor = Monitor::default();
     monitor.sample();
-    println!("Grand Line walkthrough at http://{host}/ · {mode} · simulated work only");
+    println!("Grand Line walkthrough at http://{host}/ · {description} · simulated work only");
     for request in server.incoming_requests() {
         handle(request, &host, &mut db, &mut monitor);
     }
@@ -183,10 +199,14 @@ mod tests {
                     .collect::<Vec<_>>(),
             )
         };
-        assert_eq!(parse(""), Ok((false, 4783)));
-        assert_eq!(parse("--scratch --port 0"), Ok((true, 0)));
-        assert_eq!(parse("--port 49152 --scratch"), Ok((true, 49152)));
+        assert_eq!(parse(""), Ok((Mode::Saved, 4783)));
+        assert_eq!(parse("--scratch --port 0"), Ok((Mode::Scratch, 0)));
+        assert_eq!(parse("--port 49152 --scratch"), Ok((Mode::Scratch, 49152)));
+        assert_eq!(parse("--catch-up"), Ok((Mode::CatchUp, 4783)));
         for invalid in [
+            "--catch-up --scratch",
+            "--scratch --catch-up",
+            "--catch-up --catch-up",
             "--port",
             "--port 65536",
             "--port localhost:22",

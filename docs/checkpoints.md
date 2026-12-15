@@ -389,3 +389,11 @@ Direct links such as **/#Prism** focus the requested project when the page opens
 A direct link initially left focus on the document. The new browser test verifies focus and queries Chromium's accessibility tree at 390 and 1280 pixels. It checks the 180-pixel failure, the blocked result, removal of the old outcome on reopen and the passing overlay choice. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (five Chromium cases and recovery) passed.
 
 Speech output and other browser engines remain untested. Next, verify a complete cold return to a saved workspace with mixed project states and give testers a repeatable way to evaluate triage.
+
+## Forty-eighth checkpoint · Cold return exercise
+
+Run **just catch-up** and follow the [two-minute exercise](../README.md#try-a-two-minute-catch-up). The first launch applies the regular Rust actions inside one initialization transaction. It creates a failed check, a passing check and recent activity without a result. Later launches resume the separate saved workspace. The default and scratch launches retain their original behavior.
+
+Two launches from a clean offline export with cached dependencies opened the same workspace and created only the catch-up database. A 390-pixel Chromium session followed the first inbox entry to a graph blocker, corrected Relay and marked it read. After forced server shutdown, a fresh desktop session found both checks passing at r4 and only Atlas in the inbox. The standard database remained byte-identical. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (six Chromium cases and recovery) passed.
+
+The initial events use actual setup timestamps, so they can share the same second. These are three synthetic projects. The two-minute target still needs human evaluation. Next, check that saved evidence and history stay consistent when a correction is reopened during a second review.

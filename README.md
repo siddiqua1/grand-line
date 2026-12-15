@@ -4,6 +4,24 @@ A self-hosted workspace for one person directing a fleet of coding agents. Apach
 
 **Prototype branch.** Start with [checkpoints](docs/checkpoints.md), [product design](docs/design.md) and [adversarial review](docs/review.md). The experiments are independent. The UI uses fictional data.
 
+## Try a two-minute catch-up
+
+Run **just catch-up** (or **cargo run --locked -- walkthrough --catch-up**) and open [Grand Line](http://127.0.0.1:4783/). The first launch prepares three projects with different outcomes. The work and provider points are simulated. Rust runs the sample checks locally. The host readings are real.
+
+1. Start a two-minute timer when the fleet appears. Which project needs a correction? Which passed? Which has recent activity without a result?
+2. Open the first item in **Inbox**. Switch to **Log Pose** and select the blocked result. Can you tell which requirement failed and why?
+3. Reopen that decision, choose an alternative and check the evidence. Mark it as read.
+4. Stop with Ctrl+C. Run **just catch-up** again and refresh. Check the inbox and the corrected project's **History**.
+
+<details>
+<summary>Check your answers</summary>
+
+Relay missed the delivery deadline after the 25-second outage. The two-minute retry took 95 seconds after reconnection. Choose **30 seconds** to pass both cases. Prism passed on both screens. Atlas paused and resumed with its decision still open. After the correction only Atlas should remain in the inbox. Relay should show two passing checks and be read through r4.
+
+</details>
+
+The exercise saves to `grand-line-catch-up.sqlite` in the working directory and resumes on restart. To repeat from scratch, run the compiled binary with **walkthrough --catch-up** from another empty directory. The standard walkthrough below uses a separate file.
+
 ## Run the local walkthrough
 
 Run **just walkthrough** (or **cargo run --locked -- walkthrough**) from this checkout and open [Grand Line](http://127.0.0.1:4783/). Pick Atlas, switch to Log Pose, inspect the sample evidence and choose Prefix index. The local sample check fails on “View”. Stop with Ctrl+C, start again and refresh to confirm that your choice survived. Reopen the decision and select Full text to pass both sample checks.

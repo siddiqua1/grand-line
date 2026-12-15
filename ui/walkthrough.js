@@ -472,7 +472,7 @@ function showState(next, background, message) {
     graph = next.start_view.layout === 'graph'
   }
   state = next
-  byId('storage').textContent = next.temporary ? 'Temporary · discarded on server exit' : 'Saved on this machine'
+  byId('storage').textContent = next.temporary ? 'Temporary · discarded on server exit' : next.catch_up ? 'Catch-up · saved separately' : 'Saved on this machine'
   offline = false
   renderHost()
   if (changed || !background) renderFleet()

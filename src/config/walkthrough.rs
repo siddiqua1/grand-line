@@ -10,7 +10,10 @@ mod checks;
 const SCENARIO: &str = "walkthrough";
 const PROJECTS: [&str; 3] = ["Atlas", "Relay", "Prism"];
 
-pub struct Walkthrough(rusqlite::Connection);
+pub struct Walkthrough {
+    db: rusqlite::Connection,
+    catch_up: bool,
+}
 
 #[derive(Debug)]
 pub struct ActionConflict;
@@ -59,6 +62,14 @@ enum Layout {
 
 impl Walkthrough {
     pub fn open(path: &Path) -> Result<Self> {
+        Self::initialize(path, false)
+    }
+
+    pub fn open_catch_up(path: &Path) -> Result<Self> {
+        Self::initialize(path, true)
+    }
+
+    fn initialize(path: &Path, catch_up: bool) -> Result<Self> {
         let mut settings = Settings::open(path)?;
         let tx = settings
             .0
@@ -118,14 +129,26 @@ impl Walkthrough {
                     [project],
                 )?;
             }
+            if catch_up {
+                for project in PROJECTS {
+                    apply(&tx, project, 1, Command::Seen)?;
+                }
+                apply(&tx, "Relay", 1, Command::Choose(1))?;
+                apply(&tx, "Prism", 1, Command::Choose(1))?;
+                apply(&tx, "Atlas", 1, Command::Pause)?;
+                apply(&tx, "Atlas", 2, Command::Resume)?;
+            }
         }
         tx.commit()?;
-        Ok(Self(settings.0))
+        Ok(Self {
+            db: settings.0,
+            catch_up,
+        })
     }
 
     pub fn snapshot(&mut self) -> Result<Value> {
-        let tx = self.0.transaction()?;
-        let result = snapshot(&tx)?;
+        let tx = self.db.transaction()?;
+        let result = snapshot(&tx, self.catch_up)?;
         tx.commit()?;
         Ok(result)
     }
@@ -135,7 +158,7 @@ impl Walkthrough {
         if !PROJECTS.contains(&project) || through < 1 {
             return Err("Invalid history cursor".into());
         }
-        let tx = self.0.transaction()?;
+        let tx = self.db.transaction()?;
         let workspace = workspace_id(&tx)?;
         let rows = tx
             .prepare_cached(
@@ -166,7 +189,7 @@ impl Walkthrough {
 
     pub fn act(&mut self, action: Action) -> Result<Value> {
         let tx = self
-            .0
+            .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let Action {
             workspace,
@@ -177,75 +200,76 @@ impl Walkthrough {
         if workspace != workspace_id(&tx)? || !PROJECTS.contains(&project.as_str()) {
             return Err(ActionConflict.into());
         }
-        let (paused, choice): (bool, Option<u8>) = tx
-            .query_row(
-                "SELECT paused,choice FROM demo_project WHERE project=?1 AND revision=?2",
-                params![project, revision],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?
-            .ok_or(ActionConflict)?;
-        let (event, next_paused, next_choice) = match command {
-            Command::StartView(view) => {
-                let layout = match view.layout {
-                    Layout::Board => "board",
-                    Layout::Graph => "graph",
-                };
-                let changed = tx.execute(
-                    "UPDATE demo_start_view SET version=version+1,project=?1,layout=?2
-                     WHERE id=1 AND version=?3 AND (project<>?1 OR layout<>?2)",
-                    params![project, layout, view.version],
-                )?;
-                if changed != 1 {
-                    return Err(ActionConflict.into());
-                }
-                let report = snapshot(&tx)?;
-                tx.commit()?;
-                return Ok(report);
-            }
-            Command::Seen => {
-                tx.execute(
-                    "INSERT INTO demo_seen(project,revision) VALUES(?1,?2)
-                     ON CONFLICT(project) DO UPDATE SET revision=excluded.revision
-                     WHERE demo_seen.revision < excluded.revision",
-                    params![project, revision],
-                )?;
-                let report = snapshot(&tx)?;
-                tx.commit()?;
-                return Ok(report);
-            }
-            Command::Choose(index @ 0..=1) if !paused && choice.is_none() => {
-                let result = checks::run(&project, index);
-                tx.execute(
-                    "INSERT INTO demo_evidence(project,decision,choice,contract,result)
-                     VALUES(?1,?2,?3,?4,?5)",
-                    params![
-                        project,
-                        revision + 1,
-                        index,
-                        checks::CONTRACT,
-                        result.to_string()
-                    ],
-                )?;
-                ("chosen", false, Some(index))
-            }
-            Command::Reopen if !paused && choice.is_some() => ("reopened", false, None),
-            Command::Pause if !paused => ("paused", true, choice),
-            Command::Resume if paused => ("resumed", false, choice),
-            _ => return Err(ActionConflict.into()),
-        };
-        tx.execute(
-            "UPDATE demo_project SET revision=revision+1,paused=?2,choice=?3 WHERE project=?1",
-            params![project, next_paused, next_choice],
-        )?;
-        tx.execute(
-            "INSERT INTO demo_activity(project,revision,event,choice) VALUES(?1,?2,?3,?4)",
-            params![project, revision + 1, event, next_choice],
-        )?;
-        let result = snapshot(&tx)?;
+        apply(&tx, &project, revision, command)?;
+        let result = snapshot(&tx, self.catch_up)?;
         tx.commit()?;
         Ok(result)
     }
+}
+
+fn apply(tx: &Transaction<'_>, project: &str, revision: i64, command: Command) -> Result<()> {
+    let (paused, choice): (bool, Option<u8>) = tx
+        .query_row(
+            "SELECT paused,choice FROM demo_project WHERE project=?1 AND revision=?2",
+            params![project, revision],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .ok_or(ActionConflict)?;
+    let (event, next_paused, next_choice) = match command {
+        Command::StartView(view) => {
+            let layout = match view.layout {
+                Layout::Board => "board",
+                Layout::Graph => "graph",
+            };
+            let changed = tx.execute(
+                "UPDATE demo_start_view SET version=version+1,project=?1,layout=?2
+                     WHERE id=1 AND version=?3 AND (project<>?1 OR layout<>?2)",
+                params![project, layout, view.version],
+            )?;
+            if changed != 1 {
+                return Err(ActionConflict.into());
+            }
+            return Ok(());
+        }
+        Command::Seen => {
+            tx.execute(
+                "INSERT INTO demo_seen(project,revision) VALUES(?1,?2)
+                     ON CONFLICT(project) DO UPDATE SET revision=excluded.revision
+                     WHERE demo_seen.revision < excluded.revision",
+                params![project, revision],
+            )?;
+            return Ok(());
+        }
+        Command::Choose(index @ 0..=1) if !paused && choice.is_none() => {
+            let result = checks::run(project, index);
+            tx.execute(
+                "INSERT INTO demo_evidence(project,decision,choice,contract,result)
+                     VALUES(?1,?2,?3,?4,?5)",
+                params![
+                    project,
+                    revision + 1,
+                    index,
+                    checks::CONTRACT,
+                    result.to_string()
+                ],
+            )?;
+            ("chosen", false, Some(index))
+        }
+        Command::Reopen if !paused && choice.is_some() => ("reopened", false, None),
+        Command::Pause if !paused => ("paused", true, choice),
+        Command::Resume if paused => ("resumed", false, choice),
+        _ => return Err(ActionConflict.into()),
+    };
+    tx.execute(
+        "UPDATE demo_project SET revision=revision+1,paused=?2,choice=?3 WHERE project=?1",
+        params![project, next_paused, next_choice],
+    )?;
+    tx.execute(
+        "INSERT INTO demo_activity(project,revision,event,choice) VALUES(?1,?2,?3,?4)",
+        params![project, revision + 1, event, next_choice],
+    )?;
+    Ok(())
 }
 
 fn validated_result(name: &str, choice: Option<u8>, stored: Option<String>) -> Option<Value> {
@@ -263,7 +287,7 @@ fn workspace_id(tx: &Transaction<'_>) -> Result<String> {
     Ok(format!("{id}-{}", checks::CONTRACT))
 }
 
-fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
+fn snapshot(tx: &Transaction<'_>, catch_up: bool) -> Result<Value> {
     let capacity = Settings::report(tx, SCENARIO, None)?;
     let start_view = tx.query_row(
         "SELECT version,project,layout FROM demo_start_view WHERE id=1", [], |row| {
@@ -308,6 +332,6 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
             "choice":row.get::<_,Option<u8>>(4)?,"observed_at":row.get::<_,i64>(5)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(
-        json!({"start_view":start_view,"temporary":tx.path() == Some(""), "workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
+        json!({"catch_up":catch_up, "start_view":start_view,"temporary":tx.path() == Some(""), "workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
     )
 }
