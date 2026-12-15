@@ -79,7 +79,8 @@ main>.row h1{margin-right:auto}
 @media(max-width:480px){.board{grid-template-columns:1fr 1fr}.board button,.board button:nth-child(-n+2){grid-column:span 1}.board button:last-child{grid-column:span 2}}
 #refresh{display:flex;align-items:center;gap:8px}
 #refresh span{color:inherit;font-size:inherit}
-#status{margin-top:6px}
+.freshness{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;margin-top:6px}
+#activity time{display:block;font-size:.88rem;color:var(--muted)}
 #project-title{margin-right:auto}
 #review>.row{gap:8px}
 #review h3{margin:14px 0 4px}

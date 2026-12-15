@@ -100,6 +100,32 @@ function allocation(project) {
   detail.append(item('small', 'Simulated allocation at setup. Reopening a decision consumes no extra points.'))
   return detail
 }
+function age(seconds) {
+  if (seconds < 0) return 'Check host clock'
+  if (seconds < 60) return 'just now'
+  if (seconds < 3600) return Math.floor(seconds / 60) + ' min ago'
+  if (seconds < 86400) return Math.floor(seconds / 3600) + ' hr ago'
+  const days = Math.floor(seconds / 86400)
+  return days + (days === 1 ? ' day ago' : ' days ago')
+}
+function timestamp(seconds) {
+  const date = new Date(seconds * 1000)
+  const time = item('time', offline ? date.toLocaleString() : age(state.sampled_at - seconds))
+  time.dateTime = date.toISOString()
+  time.title = date.toLocaleString()
+  return time
+}
+function renderFreshness() {
+  if (!state) return
+  for (const time of document.querySelectorAll('#projects time')) {
+    const text = offline ? time.title : age(state.sampled_at - Date.parse(time.dateTime) / 1000)
+    if (time.textContent !== text) time.textContent = text
+  }
+  const stamp = byId('stamp')
+  stamp.classList.toggle('pending', offline)
+  const date = new Date(state.sampled_at * 1000)
+  stamp.textContent = offline ? 'Stale · last sync ' + date.toLocaleString() : 'Auto-refresh on · synced ' + date.toLocaleTimeString()
+}
 function renderFleet() {
   const project = selected()
   const active = document.activeElement
@@ -110,13 +136,17 @@ function renderFleet() {
     if (p === project) link.setAttribute('aria-current', 'true')
     link.append(item('strong', p.name), item('span', scenarios[p.name].goal), item('b', phase(p), p.paused ? 'muted' : p.evidence?.passed ? '' : 'pending'))
     const latest = eventLabel(p.name, p.latest, p.choice)
-    link.append(item('small', (p.unread ? p.unread + ' new · ' : '') + latest + ' · ' + new Date(p.updated * 1000).toLocaleTimeString()))
+    const change = item('small', (p.unread ? p.unread + ' new · ' : '') + latest + ' · ')
+    change.append(timestamp(p.updated))
+    link.append(change)
     return link
   }))
   byId('activity').replaceChildren(...state.activity.slice(0, 5).map(event => {
     const row = item('li', null)
     const link = projectLink(event.project, event.project + ' · ' + eventLabel(event.project, event.event, event.choice))
-    row.append(link, item('small', new Date(event.observed_at * 1000).toLocaleString()))
+    const when = timestamp(event.observed_at)
+    when.textContent = when.title
+    row.append(link, when)
     return row
   }))
   byId('capacity').replaceChildren(...Object.entries(state.capacity.balances).map(([provider, pool]) => {
@@ -275,7 +305,7 @@ function showState(next, background, message) {
   if (changed || recovered || !background) {
     const waiting = state.projects.filter(p => !p.paused && p.choice === null).length
     const reviewCount = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
-    byId('status').textContent = message + waiting + ' awaiting a decision · ' + reviewCount + ' for review · Auto-refresh on'
+    byId('status').textContent = message + waiting + ' awaiting a decision · ' + reviewCount + ' for review'
   }
 }
 async function sync(payload, background = false) {
@@ -310,6 +340,7 @@ async function sync(payload, background = false) {
       byId('refresh').disabled = false
       if (payload) byId('focus').focus({preventScroll: true})
     }
+    renderFreshness()
     updateControls()
   }
 }

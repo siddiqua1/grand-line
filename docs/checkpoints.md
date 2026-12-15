@@ -291,3 +291,11 @@ Opening a project now aligns its title with the top of the screen. Decisions and
 Chromium screenshots at 390 and 1280 pixels exposed a wrapped toolbar and choices pushed below the desktop viewport. A 320-pixel Inbox visit could hide the project heading above the viewport. After the changes, the desktop showed both choices and a 320 × 640 Atlas review showed the title, checks and reopen control together. **just walkthrough-test** now checks those bounds for Relay at 320 × 720 and verifies shortcut focus. Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests.
 
 This is viewport and keyboard evidence. Physical Android testing and timed user triage remain open. Next, clarify update age across sessions and show when displayed data may be stale.
+
+## Thirty-sixth checkpoint · Last change and last sync
+
+Cards show the age of the latest project event relative to the server's sample time. The dashboard reports the last successful sync separately. If the server disconnects, the last sync is marked stale and cards show absolute event dates in the browser's time zone. Refreshing never resets the event time.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** advanced one response's sample time by five minutes while leaving the project unchanged. The card aged without replacing its timestamp or moving keyboard focus. A real disconnect showed the stale label and absolute dates, followed by recovery after restart.
+
+Activity can include a pause or resume. It is distinct from passing evidence. Next, help returning users see the changes behind an unread count even after busier projects fill the recent activity list.

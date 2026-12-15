@@ -164,6 +164,19 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await stale.locator('nav a[href="#Prism"]').getByText('Sample checks passed').waitFor()
   assert.equal(await stale.evaluate(() => document.activeElement.textContent), 'Reopen decision')
   assert.equal(await stale.locator('details[open]').count(), 1)
+  const latest = stale.locator('nav a[href="#Atlas"] time')
+  await latest.getByText('just now').waitFor()
+  const actual = await latest.getAttribute('datetime')
+  await stale.route('**/api/state', async route => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.sampled_at = json.projects[0].updated + 300
+    await route.fulfill({response, json})
+  }, {times: 1})
+  await stale.clock.fastForward(5000)
+  await latest.getByText('5 min ago').waitFor()
+  assert.equal(await latest.getAttribute('datetime'), actual)
+  assert.equal(await stale.evaluate(() => document.activeElement.textContent), 'Reopen decision')
   const path = resolve(cwd, 'grand-line-walkthrough.sqlite')
   const bytes = readFileSync(path)
   const modified = statSync(path, {bigint: true}).mtimeNs
@@ -176,6 +189,8 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await stop()
   await stale.clock.fastForward(5000)
   await stale.getByText(/Could not confirm/).waitFor()
+  await stale.getByText(/Stale · last sync/).waitFor()
+  assert.equal(await latest.textContent(), await latest.getAttribute('title'))
   assert.ok(await stale.getByText('Reopen decision').isDisabled())
   await start()
   await stale.clock.fastForward(5000)

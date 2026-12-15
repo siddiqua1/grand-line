@@ -1,7 +1,11 @@
 //! Loopback-only controls for the disposable walkthrough workspace.
 use crate::{Outcome, host::Monitor};
 use grand_line::config::Walkthrough;
-use std::{io::Read, path::Path};
+use std::{
+    io::Read,
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const HOST: &str = "127.0.0.1:4783";
@@ -76,6 +80,11 @@ fn route(
         }
         _ => return Err(404),
     };
+    state["sampled_at"] = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| 503u16)?
+        .as_secs()
+        .into();
     state["host"] = serde_json::json!(monitor.sample());
     Ok(("application/json", state.to_string()))
 }
