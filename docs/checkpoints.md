@@ -397,3 +397,11 @@ Run **just catch-up** and follow the [two-minute exercise](../README.md#try-a-tw
 Two launches from a clean offline export with cached dependencies opened the same workspace and created only the catch-up database. A 390-pixel Chromium session followed the first inbox entry to a graph blocker, corrected Relay and marked it read. After forced server shutdown, a fresh desktop session found both checks passing at r4 and only Atlas in the inbox. The standard database remained byte-identical. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (six Chromium cases and recovery) passed.
 
 The initial events use actual setup timestamps, so they can share the same second. These are three synthetic projects. The two-minute target still needs human evaluation. Next, check that saved evidence and history stay consistent when a correction is reopened during a second review.
+
+## Forty-ninth checkpoint · Compare decision evidence during a second review
+
+**History** keeps its original revision while reporting a newer project state, lost connection or workspace change in the dialog. Expand a decision outcome to compare the exact criteria and observations with a later correction. A failed page request keeps the previous rows and expanded evidence in place. **Retry** repeats only the history read. On short screens the whole dialog scrolls.
+
+A two-browser test first reproduced missing revision feedback inside the dialog. The reader now keeps r2 open through a second review at r3 and r4, disconnect, restart and workspace replacement. Tests cover interrupted initial and subsequent page reads. At 320 × 256 the original event viewport was three pixels tall. The same sample now uses a 298-pixel list inside the scrolling dialog. Evidence and controls were reachable at 320 × 256 and 568 × 320. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (seven Chromium cases and recovery) passed.
+
+The revision notice relies on the visible tab's five-second refresh. Older evidence uses the active sample contract and can be unavailable after a contract change. Next, verify recovery when an unconfirmed action has left the recent activity window.

@@ -108,9 +108,13 @@ dialog{width:min(500px,94vw);padding:18px;background:var(--panel);border:1px sol
 dialog::backdrop{background:#03080dc9}
 #history[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;max-height:90dvh;gap:8px}
 #events{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+@media(max-height:420px){#history[open]{grid-template-rows:auto;overflow:auto;overscroll-behavior:contain}#events{overflow:visible}}
 #events li{margin:0;padding:12px 0;border-top:1px solid var(--line)}
+#events details{margin:0;padding:0;border:0}
+#events summary{padding:10px 0;font-size:.9rem;min-height:44px}
 #events time,#page-status{color:var(--muted);font-size:.875rem;display:block}
 #events .new{margin-left:8px}
+#history .row:last-child button{padding-inline:10px}
 #history button:disabled{cursor:default}
 @media(max-width:520px){#project-title{flex-basis:100%}#review>.row button{padding-inline:7px}}
 #host{font-size:.9rem;padding:5px 10px;min-width:0;text-align:left;background:var(--panel)}

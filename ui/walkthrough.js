@@ -231,6 +231,13 @@ function workflow(project) {
   container.append(view, info)
   return container
 }
+function checkRows(evidence) {
+  return evidence.checks.map(check => {
+    const row = item('p', check.criterion)
+    row.append(item('small', (check.passed ? 'Pass' : 'Fail') + ' · ' + check.observed, check.passed ? 'passed' : 'pending'))
+    return row
+  })
+}
 function historyRow(project, event) {
   const row = item('li', null)
   const newAtOpen = event.revision > project.revision - project.unread
@@ -244,10 +251,24 @@ function historyRow(project, event) {
     if (!event.evidence) row.append(item('small', 'Evidence unavailable for this contract'))
     else {
       const failed = event.evidence.checks.filter(check => !check.passed)
-      row.append(item('small', failed.length ? 'Failed · ' + failed.map(c => c.observed).join(', ') : 'Both sample checks passed', failed.length ? 'pending' : 'passed'))
+      const detail = item('details', null)
+      const label = failed.length ? 'Failed · ' + failed.map(c => c.observed).join(', ') : 'Both sample checks passed'
+      detail.append(item('summary', label, failed.length ? 'pending' : 'passed'), ...checkRows(event.evidence))
+      row.append(detail)
     }
   }
   return row
+}
+function updateHistoryNotice() {
+  const dialog = byId('history')
+  if (!dialog.open) return
+  const current = state.projects.find(p => p.name === dialog.dataset.project)
+  let message = ''
+  if (!byId('reload').hidden) message = 'Workspace changed. Showing previous history.'
+  else if (offline) message = 'Offline · History may be stale'
+  else if (current.revision !== Number(dialog.dataset.revision)) message = 'Now r' + current.revision + ' · ' + phase(current)
+  const notice = byId('history-notice')
+  if (notice.textContent !== message) notice.textContent = message
 }
 function openHistory(project) {
   const dialog = byId('history')
@@ -255,18 +276,23 @@ function openHistory(project) {
   const workspace = state.workspace
   const pages = [project.revision]
   let page = 0
+  const events = byId('events')
+  const retry = byId('retry-history')
+  events.replaceChildren()
   byId('history-title').textContent = project.name + ' history'
   byId('history-summary').textContent = 'Through r' + project.revision + ' · ' + project.unread + ' unread when opened'
   dialog.addEventListener('close', () => controller.abort(), {once:true})
+  dialog.dataset.project = project.name
+  dialog.dataset.revision = project.revision
   dialog.showModal()
+  updateHistoryNotice()
   async function load(index) {
     const status = byId('page-status')
     const older = byId('older')
     const newer = byId('newer')
-    const events = byId('events')
+    retry.hidden = true
     older.disabled = newer.disabled = true
     status.textContent = 'Loading changes…'
-    events.replaceChildren()
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
       const reply = await fetch('/api/history/' + project.name + '/' + pages[index], {signal})
@@ -284,7 +310,11 @@ function openHistory(project) {
       older.disabled = last === 1
       newer.disabled = page === 0
     } catch {
-      if (!controller.signal.aborted) status.textContent = 'History unavailable. Close and refresh the walkthrough.'
+      if (controller.signal.aborted) return
+      status.textContent = 'Could not load through r' + pages[index] + '.'
+      retry.onclick = () => load(index)
+      retry.hidden = false
+      if (document.activeElement === document.body) retry.focus()
     }
   }
   byId('older').onclick = () => load(page + 1)
@@ -336,11 +366,7 @@ function renderReview(project) {
     const results = item('div', null, 'results')
     results.id = 'results'
     results.append(item('strong', evidence.checks.filter(c => c.passed).length + ' of ' + evidence.checks.length + ' checks passed'), item('small', 'Local sample · decision r' + project.decision_revision))
-    for (const check of evidence.checks) {
-      const row = item('p', check.criterion)
-      row.append(item('small', (check.passed ? 'Pass' : 'Fail') + ' · ' + check.observed, check.passed ? 'passed' : 'pending'))
-      results.append(row)
-    }
+    results.append(...checkRows(evidence))
     focus.append(results)
   } else if (choice !== null) {
     focus.append(item('p', 'No current evidence. Reopen the decision and choose again to run the latest checks.', 'pending'))
@@ -382,6 +408,7 @@ function recoveryMessage(project, submission) {
     (expected ? 'This matches your request.' : 'A different action was recorded.')
 }
 function updateControls() {
+  updateHistoryNotice()
   const stale = review && (review.name !== selected().name || review.revision !== selected().revision)
   const active = document.activeElement
   const current = review && selected()
