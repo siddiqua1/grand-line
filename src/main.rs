@@ -65,6 +65,17 @@ fn simulate(args: &[String]) -> Outcome {
     let mut db = config::Settings::open(Path::new(SETTINGS))?;
     let report = match args {
         [scenario, cmd] if cmd == "status" => db.simulate(scenario, None)?,
+        [scenario, cmd, project, unit, repo, pending] if cmd == "checkpoint-git" => {
+            db.checkpoint_git(scenario, project, unit, Path::new(repo), pending)?
+        }
+        [scenario, cmd, project, unit, repo, next, cost] if cmd == "resume-git" => db.resume(
+            scenario,
+            project,
+            unit,
+            config::Base::Repository(Path::new(repo)),
+            next,
+            cost.parse()?,
+        )?,
         [scenario, cmd, project, unit, base, evidence, pending] if cmd == "checkpoint" => db
             .checkpoint(
                 scenario,
@@ -76,9 +87,14 @@ fn simulate(args: &[String]) -> Outcome {
                     pending,
                 },
             )?,
-        [scenario, cmd, project, unit, base, next, cost] if cmd == "resume" => {
-            db.resume(scenario, project, unit, base, next, cost.parse()?)?
-        }
+        [scenario, cmd, project, unit, base, next, cost] if cmd == "resume" => db.resume(
+            scenario,
+            project,
+            unit,
+            config::Base::Label(base),
+            next,
+            cost.parse()?,
+        )?,
         [scenario, cmd, project, unit, role, cost] if cmd == "claim" => db.simulate(
             scenario,
             Some(config::Claim {
@@ -90,7 +106,7 @@ fn simulate(args: &[String]) -> Outcome {
         )?,
         _ => {
             return Err(
-                "simulate <scenario> status | serve | claim <project> <unit> <role> <points> | checkpoint <project> <unit> <base> <evidence> <pending> | resume <project> <unit> <base> <successor> <points>"
+                "simulate <scenario> status | serve | claim <project> <unit> <role> <points> | checkpoint <project> <unit> <base> <evidence> <pending> | resume <project> <unit> <base> <successor> <points> | checkpoint-git <project> <unit> <repo> <pending> | resume-git <project> <unit> <repo> <successor> <points>"
                     .into(),
             );
         }

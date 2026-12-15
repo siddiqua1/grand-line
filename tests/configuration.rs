@@ -354,3 +354,136 @@ fn blocked_resume_keeps_checkpoint_and_never_returns_to_source() {
     let result = ws.simulate(&["resume", "atlas", "finish", "base-2", "third", "1"]);
     assert_eq!(result["decision"]["state"], "blocked");
 }
+
+const PASS: &str = r#"{"project":"atlas","unit":"index","passed":true}"#;
+const SAVE_GIT: [&str; 5] = ["checkpoint-git", "atlas", "index", "fixture", "integration"];
+const RESUME_GIT: [&str; 6] = ["resume-git", "atlas", "index", "fixture", "finish", "20"];
+
+impl Workspace {
+    fn git(&self, args: &[&str]) {
+        let mut command = Command::new("git");
+        for (key, _) in std::env::vars_os() {
+            if key.to_string_lossy().starts_with("GIT_") {
+                command.env_remove(key);
+            }
+        }
+        let output = command
+            .current_dir(self.0.join("fixture"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env(
+                "GIT_CONFIG_GLOBAL",
+                if cfg!(windows) { "NUL" } else { "/dev/null" },
+            )
+            .args([
+                "-c",
+                "user.name=Grand Line Fixture",
+                "-c",
+                "user.email=fixture@users.noreply.github.com",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "Fixture Git command failed: {args:?}"
+        );
+    }
+
+    fn fixture(case: &str) -> Self {
+        let ws = Self::new(case);
+        ws.activate_example();
+        ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
+        fs::create_dir(ws.0.join("fixture")).unwrap();
+        ws.git(&["init", "--template="]);
+        ws.write_evidence(PASS);
+        ws.git(&["add", "grand-line-evidence.json"]);
+        ws.git(&["commit", "-m", "Record synthetic passing evidence"]);
+        ws
+    }
+
+    fn write_evidence(&self, record: &str) {
+        fs::write(self.0.join("fixture/grand-line-evidence.json"), record).unwrap();
+    }
+}
+
+#[test]
+fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
+    let ws = Workspace::fixture("recheck");
+    let saved = ws.simulate(&SAVE_GIT);
+    let base = saved["checkpoint"]["base"].as_str().unwrap();
+    assert!(base.starts_with("git:"));
+    let original = ws.simulate(&["status"]);
+    assert_eq!(
+        original["pending_handoffs"],
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true}])
+    );
+    assert!(!original.to_string().contains(base));
+    let mut bypass = RESUME;
+    bypass[3] = base;
+    assert!(!ws.simulation(&bypass).output().unwrap().status.success());
+
+    ws.write_evidence(&format!("{PASS}\n"));
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    ws.git(&["add", "grand-line-evidence.json"]);
+    ws.write_evidence(PASS);
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(ws.simulate(&["status"]), original);
+
+    ws.git(&["restore", "--staged", "grand-line-evidence.json"]);
+    let reply = ws.simulate(&RESUME_GIT);
+    assert_eq!(reply["checkpoint"], saved["checkpoint"]);
+    assert_eq!(reply["decision"]["state"], "claimed");
+    assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
+    assert_eq!(
+        ws.simulate(&["status"])["pending_handoffs"],
+        serde_json::json!([])
+    );
+    assert_eq!(ws.simulate(&["status"])["projects"]["atlas"]["codex"], 20);
+}
+
+#[test]
+fn unchanged_artifact_on_different_commit_is_stale() {
+    let ws = Workspace::fixture("different-head");
+    ws.simulate(&SAVE_GIT);
+    let original = ws.simulate(&["status"]);
+    ws.git(&["commit", "--allow-empty", "-m", "Advance fixture HEAD"]);
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(ws.simulate(&["status"]), original);
+}
+
+#[test]
+fn committed_record_must_pass_and_match_the_claim() {
+    let ws = Workspace::fixture("invalid-record");
+    for record in [
+        PASS.replace("true", "false"),
+        PASS.replace("atlas", "other"),
+        PASS.replace("index", "other"),
+        "private-marker".into(),
+        "x".repeat(4097),
+    ] {
+        ws.write_evidence(&record);
+        ws.git(&["add", "grand-line-evidence.json"]);
+        ws.git(&["commit", "-m", "Install rejected fixture"]);
+        let rejected = ws.simulation(&SAVE_GIT).output().unwrap();
+        assert!(!rejected.status.success());
+        assert!(!String::from_utf8_lossy(&rejected.stderr).contains("private-marker"));
+    }
+}

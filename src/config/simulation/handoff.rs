@@ -1,8 +1,10 @@
-//! Synthetic checkpoint references only. No transcript, file or command transfer.
+//! Synthetic allocations with either label-only or Git-backed evidence.
+mod evidence;
 use super::{Claim, Decision, Result, Settings, balances, label, policy};
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::path::Path;
 
 #[derive(Serialize)]
 pub struct Handoff<'a> {
@@ -13,8 +15,40 @@ pub struct Handoff<'a> {
     pub pending: &'a str,
 }
 
+pub enum Base<'a> {
+    Label(&'a str),
+    Repository(&'a Path),
+}
+
 impl Settings {
+    pub fn checkpoint_git(
+        &mut self,
+        scenario: &str,
+        project: &str,
+        unit: &str,
+        repo: &Path,
+        pending: &str,
+    ) -> Result<Value> {
+        let pin = evidence::inspect(repo, project, unit)?;
+        self.save(
+            scenario,
+            Handoff {
+                project,
+                unit,
+                base: &pin.base,
+                evidence: &pin.evidence,
+                pending,
+            },
+        )
+    }
     pub fn checkpoint(&mut self, scenario: &str, handoff: Handoff<'_>) -> Result<Value> {
+        if handoff.base.starts_with("git:") {
+            return Err("Use checkpoint-git for Git-backed evidence".into());
+        }
+        self.save(scenario, handoff)
+    }
+
+    fn save(&mut self, scenario: &str, handoff: Handoff<'_>) -> Result<Value> {
         let Handoff {
             project,
             unit,
@@ -55,10 +89,21 @@ impl Settings {
         scenario: &str,
         project: &str,
         unit: &str,
-        base: &str,
+        source: Base<'_>,
         successor: &str,
         points: u8,
     ) -> Result<Value> {
+        let pin;
+        let (base, observed) = match source {
+            Base::Label(label) if label.starts_with("git:") => {
+                return Err("Use resume-git to recheck the repository".into());
+            }
+            Base::Label(label) => (label, None),
+            Base::Repository(repo) => {
+                pin = evidence::inspect(repo, project, unit)?;
+                (pin.base.as_str(), Some(pin.evidence.as_str()))
+            }
+        };
         let tx = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -81,6 +126,9 @@ impl Settings {
             )
             .optional()?
             .ok_or("Missing checkpoint or base mismatch")?;
+        if observed.is_some_and(|blob| blob != evidence) {
+            return Err("Checkpoint evidence has changed".into());
+        }
         let checkpoint = Handoff {
             project,
             unit,

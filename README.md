@@ -65,7 +65,27 @@ cargo run -- simulate switch status
 
 The original attempt keeps its 90 points on Antigravity. The resume command takes the source unit, expected base, fresh successor name and additional cost. It uses the same role and tries only providers later in the approved fallback order. Here Codex receives the remaining work. Repeating the command returns the original allocation. The capacity view shows which unit the new claim resumed.
 
-A blocked attempt leaves the checkpoint open. A changed base or policy revision prevents a new allocation. A completed handoff cannot be redirected. The simulator compares supplied labels only. It does not inspect Git, verify evidence or launch a harness.
+A blocked attempt leaves the checkpoint open. A changed base or policy revision prevents a new allocation. A completed handoff cannot be redirected. The label-only commands compare supplied values. Use the following exercise to check a real local artifact.
+
+### Check a Git-backed handoff
+
+Run **cargo test --locked --test configuration git_checkpoint** for a self-contained exercise. For manual use, prepare a trusted, disposable Git worktree in a separate directory called **fixture**. Commit a regular, non-executable file named **grand-line-evidence.json** at its root. Keep it under 4 KiB and use this record for the example.
+
+```json
+{"project":"atlas","unit":"index","passed":true}
+```
+
+With the example configuration activated, run these from the Grand Line checkout.
+
+```sh
+cargo run -- simulate pinned claim atlas index implementation 90
+cargo run -- simulate pinned checkpoint-git atlas index fixture integration
+cargo run -- simulate pinned resume-git atlas index fixture finish 20
+```
+
+The checkpoint pins the HEAD commit and evidence blob. Resume checks the same commit and compares the artifact bytes against both the index and commit before allocating capacity. The dashboard shows the source unit and flags changed policy revisions. It omits the evidence and work details.
+
+Use a recent Git supporting **--no-lazy-fetch**. The check reads a local snapshot and does not lock the checkout. It trusts the supplied pass record, checks only this artifact and does not run the claimed tests. No worker starts.
 
 ### Watch the scenario
 

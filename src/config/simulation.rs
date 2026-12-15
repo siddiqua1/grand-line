@@ -186,7 +186,7 @@ fn policy(tx: &Transaction<'_>) -> Result<(i64, Config)> {
 }
 
 mod handoff;
-pub use handoff::Handoff;
+pub use handoff::{Base, Handoff};
 
 impl Settings {
     /// Serialize claims and policy changes across CLI processes.
@@ -241,9 +241,25 @@ impl Settings {
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        let pending = tx
+            .prepare(
+                "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:'
+             FROM simulated_handoff h JOIN simulated_claim c USING(scenario,project,unit)
+             WHERE h.scenario=?1 AND h.successor IS NULL
+             ORDER BY c.revision,h.project,h.unit",
+            )?
+            .query_map([scenario], |row| {
+                Ok(json!({
+                    "project":row.get::<_,String>(0)?,
+                    "unit":row.get::<_,String>(1)?,
+                    "revision":row.get::<_,i64>(2)?,
+                    "git":row.get::<_,bool>(3)?
+                }))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         tx.commit()?;
         Ok(
-            json!({"simulation":scenario,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent}),
+            json!({"simulation":scenario,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent,"pending_handoffs":pending}),
         )
     }
 }

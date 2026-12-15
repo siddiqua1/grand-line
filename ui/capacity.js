@@ -34,6 +34,15 @@ function line(title, detail) {
 function draw(report) {
   field('scenario').textContent = report.simulation
   field('pools').replaceChildren(...Object.entries(report.balances).map(pool))
+  const pending = report.pending_handoffs.map(item => {
+    const changed = item.revision !== report.active_revision
+    const action = changed ? 'Policy changed · reassess before resuming' : 'Awaiting resume'
+    const row = line(item.project + ' / ' + item.unit,
+      (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + item.revision + ' · ' + action)
+    if (changed) row.className = 'line warning'
+    return row
+  })
+  field('pending').replaceChildren(...(pending.length ? pending : [node('p', 'No outstanding handoffs.')]))
   const projects = Object.entries(report.projects).map(([project, totals]) => {
     const detail = Object.entries(totals).map(([provider, points]) => provider + ' · ' + points).join('   /   ')
     return line(project, detail)

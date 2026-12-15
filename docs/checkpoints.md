@@ -83,3 +83,11 @@ The report covers successful allocations only. No live provider was contacted. N
 Five concurrent CLI resumes produced one new allocation and four replays. The original 90 Antigravity points remained charged and Codex received 20 points once. Separate tests rejected mismatched bases, reused successor names, changed policy revisions and conflicting checkpoint contents. An over-budget resume left balances unchanged and allowed a smaller retry. The full gate passed 26 Rust tests and two Node tests.
 
 This is a synthetic transfer between claims. No account was contacted. References are caller-supplied labels. Next, verify a base and evidence against a disposable local repository before resuming, then expose blocked handoffs for reassessment. Keep external actions and autonomous harness execution gated.
+
+## Tenth checkpoint · Git-backed handoff
+
+[Try the disposable Git exercise](../README.md#check-a-git-backed-handoff). Checkpointing now pins an actual commit and a matching evidence blob. The capacity page lists pending handoffs and flags changed policy revisions for reassessment. It omits the commit ID, evidence contents and pending instructions.
+
+Fixture tests rejected a new commit with an unchanged artifact, unstaged edits, staged changes hidden by restoring only the working file, a label-only bypass, failed or mismatched records, malformed JSON and oversized input. Rejection left the simulated balances unchanged. After restoring the artifact, a valid resume and replay charged once. The full gate passed 29 Rust tests and two Node tests.
+
+The pass record is self-reported. This verifies the identity of one artifact at inspection time, without locking the worktree or proving that a test actually ran. No live provider was contacted. Next, bind evidence to an approved contract revision and a deterministic gate definition so that changed acceptance criteria invalidate a prior pass.
