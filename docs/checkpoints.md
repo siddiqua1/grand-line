@@ -307,3 +307,11 @@ Open **History** in a project to page through its changes ten at a time. Unread 
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. Rust recovered all 37 ordered revisions beyond the fleet feed, rejected invalid cursors and withheld damaged and expired evidence. **just walkthrough-test** opened Atlas at r15 on a 320-pixel viewport, advanced the project to r16 during review and navigated both ways without shifting pages. Escape restored focus and r16 remained unread.
 
 Each query is bounded but the saved database retains its history. The fixed local sample still has no real worker execution. Next, bring more local host diagnostics into the dashboard without launching any harness.
+
+## Thirty-eighth checkpoint · Host and server measurements
+
+Select **Local host** for machine CPU, available memory and disk, followed by Grand Line resident memory, peak resident memory, storage writes and write rate. The figures come from the Rust host monitor. Unsupported or incomplete samples show as unavailable. A disconnect labels the last readings stale.
+
+**just bench-walkthrough** ran a release server in a temporary directory on Linux. After warmup, the server consumed zero measurable CPU ticks over five idle seconds at 100 ticks per second. During 1,000 sequential loopback snapshot requests, median latency was 1.66 ms, p95 was 42.20 ms and p99 was 42.45 ms including Node fetch and JSON parsing. The final resident and peak readings were 6,684,672 bytes. The server recorded zero additional write bytes and the database bytes and modification time stayed unchanged. This single-host run excludes browsers, builds and agents. It does not establish a production resource ceiling.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** verified missing versus zero metrics, the 320-pixel dialog and stale readings across a disconnect and recovery. Next, measure warm dashboard opening separately from API latency and investigate the slower responses.

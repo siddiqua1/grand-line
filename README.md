@@ -10,6 +10,8 @@ Run **just walkthrough** (or **cargo run --locked -- walkthrough**) from this ch
 
 The server listens on loopback. Local host readings are real. Projects, agent work and provider points are fictional. Demo decisions, sample evidence and activity are saved in the dedicated `grand-line-walkthrough.sqlite` workspace. No harness starts. For a fresh run use **just walkthrough-scratch** (or **cargo run --locked -- walkthrough --scratch**). This keeps changes in memory until the server exits. Your saved walkthrough remains untouched.
 
+Open **Local host** for machine capacity and Grand Line process memory and writes. Linux provides these counters. Run **just bench-walkthrough** for a release build measurement using a temporary saved database and Node. It measures the server and loopback requests, excluding browser rendering.
+
 With Playwright and its Chromium installed, **just walkthrough-test** runs a disposable browser test on the same port. Stop the walkthrough first.
 
 ## Explore the earlier interface sketches

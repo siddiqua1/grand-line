@@ -104,8 +104,8 @@ main>.row h1{margin-right:auto}
   h1{font-size:1.1rem}
   #jump{font-size:.9rem}
 }
-#history{width:min(500px,94vw);padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:inherit}
-#history::backdrop{background:#03080dc9}
+dialog{width:min(500px,94vw);padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:inherit}
+dialog::backdrop{background:#03080dc9}
 #history[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;max-height:90dvh;gap:8px}
 #events{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 #events li{margin:0;padding:12px 0;border-top:1px solid var(--line)}
@@ -113,3 +113,8 @@ main>.row h1{margin-right:auto}
 #events .new{margin-left:8px}
 #history button:disabled{cursor:default}
 @media(max-width:520px){#project-title{flex-basis:100%}#review>.row button{padding-inline:7px}}
+#host{font-size:.9rem;padding:5px 10px;min-width:0;text-align:left;background:var(--panel)}
+#metrics{max-height:90dvh;overflow:auto}
+#metrics dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:.94rem;margin:6px 0 14px}
+#metrics dt{color:var(--muted)}
+#metrics dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}

@@ -1,37 +1,17 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { origin, walkthroughServer } from './walkthrough-server.mjs'
+import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import test from 'node:test'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
-const origin = 'http://127.0.0.1:4783'
 
 test('walkthrough keeps the winning answer across a stale tab and server restart', {timeout: 30000}, async t => {
-  const cwd = mkdtempSync(resolve('target/walkthrough-'))
-  let child
-  async function start(directory = cwd, ...options) {
-    child = spawn(resolve('target/debug/grand-line'), ['walkthrough', ...options], { cwd: directory })
-    const [line] = await once(child.stdout, 'data', {signal: AbortSignal.timeout(3000)})
-    assert.match(String(line), /Grand Line walkthrough/)
-  }
-  async function stop() {
-    if (child?.exitCode === null && !child.signalCode) {
-      const done = once(child, 'exit')
-      child.kill()
-      await done
-    }
-  }
-  let browser
-  t.after(async () => {
-    await browser?.close()
-    await stop()
-    rmSync(cwd, {recursive: true})
-  })
+  const {cwd, start, stop} = walkthroughServer(t, 'debug')
   await start()
-  browser = await chromium.launch()
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
   const errors = []
   const page = await browser.newPage()
   const stale = await browser.newPage()
@@ -171,12 +151,20 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
     const response = await route.fetch()
     const json = await response.json()
     json.sampled_at = json.projects[0].updated + 300
+    json.host = {cpu_percent: 0, memory_available_bytes: 2 ** 31, disk_available_bytes: null,
+      process_rss_bytes: 2 ** 23, process_peak_rss_bytes: 2 ** 24, process_write_bytes_since_baseline: 0,
+      process_write_bytes_per_second: null}
     await route.fulfill({response, json})
   }, {times: 1})
   await stale.clock.fastForward(5000)
   await latest.getByText('5 min ago').waitFor()
   assert.equal(await latest.getAttribute('datetime'), actual)
   assert.equal(await stale.evaluate(() => document.activeElement.textContent), 'Reopen decision')
+  await stale.setViewportSize({width: 320, height: 640})
+  await stale.locator('#host').click()
+  assert.deepEqual(await stale.locator('#machine dd').allTextContents(), ['0%', '2 GiB', 'Unavailable'])
+  assert.deepEqual(await stale.locator('#process dd').allTextContents(), ['8 MiB', '16 MiB', '0 B', 'Unavailable'])
+  assert.ok(await stale.locator('#metrics').evaluate(el => el.scrollWidth <= el.clientWidth))
   const path = resolve(cwd, 'grand-line-walkthrough.sqlite')
   const bytes = readFileSync(path)
   const modified = statSync(path, {bigint: true}).mtimeNs
@@ -189,12 +177,16 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await stop()
   await stale.clock.fastForward(5000)
   await stale.getByText(/Could not confirm/).waitFor()
+  await stale.locator('#metrics-status').getByText(/Stale · last sample/).waitFor()
   await stale.getByText(/Stale · last sync/).waitFor()
   assert.equal(await latest.textContent(), await latest.getAttribute('title'))
   assert.ok(await stale.getByText('Reopen decision').isDisabled())
   await start()
   await stale.clock.fastForward(5000)
   await stale.getByText(/Auto-refresh on/).waitFor()
+  await stale.locator('#metrics-status').getByText(/Measured at/).waitFor()
+  await stale.keyboard.press('Escape')
+  assert.equal(await stale.evaluate(() => document.activeElement.id), 'host')
   assert.ok(await stale.getByText('Reopen decision').isEnabled())
   let reads = 0
   stale.on('request', request => {

@@ -8,6 +8,8 @@ check:
     node --check ui/capacity.js
     node --check ui/walkthrough.js
     node --check tests/walkthrough.mjs
+    node --check tests/walkthrough-server.mjs
+    node --check tests/bench-walkthrough.mjs
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
     cargo test --locked --workspace
@@ -31,3 +33,7 @@ walkthrough-scratch:
 walkthrough-test:
     cargo build --locked --target-dir target
     node --test tests/walkthrough.mjs
+
+bench-walkthrough:
+    cargo build --release --locked --target-dir target
+    node --test tests/bench-walkthrough.mjs

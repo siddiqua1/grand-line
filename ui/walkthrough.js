@@ -333,18 +333,45 @@ function updateControls() {
   }
   if (activeAction && stale && !offline) byId('latest').focus({preventScroll: true})
 }
+function size(bytes, suffix = '') {
+  if (!Number.isFinite(bytes)) return 'Unavailable'
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+  let index = 0
+  while (bytes >= 1024 && index < units.length - 1) {
+    bytes /= 1024
+    index++
+  }
+  return Number(bytes.toFixed(1)) + ' ' + units[index] + suffix
+}
 function renderHost() {
   if (!state) return
-  const {cpu_percent: cpu, memory_available_bytes: ram} = state.host
-  byId('host').textContent = offline ? 'Host offline' : 'Local host · CPU ' + (cpu == null ? '—' : cpu + '%') + (ram == null ? '' : ' · ' + (ram / 2 ** 30).toFixed(1) + ' GiB free')
+  const host = state.host
+  const cpu = host.cpu_percent == null ? 'Unavailable' : host.cpu_percent + '%'
+  const ram = size(host.memory_available_bytes)
+  const button = byId('host')
+  button.disabled = false
+  button.textContent = offline ? 'Local host · stale' : 'Local host · CPU ' + (host.cpu_percent == null ? '—' : cpu) + (host.memory_available_bytes == null ? '' : ' · ' + ram + ' available')
+  const status = byId('metrics-status')
+  status.classList.toggle('pending', offline)
+  status.textContent = (offline ? 'Stale · last sample ' : 'Measured at ') + new Date(state.sampled_at * 1000).toLocaleString()
+  const values = rows => rows.flatMap(([label, value]) => [item('dt', label), item('dd', value)])
+  byId('machine').replaceChildren(...values([
+    ['CPU utilization', cpu], ['Available RAM', ram], ['Available disk', size(host.disk_available_bytes)]
+  ]))
+  byId('process').replaceChildren(...values([
+    ['Resident memory', size(host.process_rss_bytes)], ['Peak resident memory', size(host.process_peak_rss_bytes)],
+    ['Storage writes', size(host.process_write_bytes_since_baseline)], ['Write rate', size(host.process_write_bytes_per_second, '/s')]
+  ]))
 }
+byId('host').onclick = () => byId('metrics').showModal()
+byId('close-metrics').onclick = () => byId('metrics').close()
 let poll
 function showState(next, background, message) {
   if (state && state.workspace !== next.workspace) {
     offline = true
     byId('status').textContent = 'The local workspace or sample criteria changed. Reload to open the current walkthrough.'
     byId('reload').hidden = false
-    byId('host').textContent = 'Previous workspace'
+    renderHost()
     return
   }
   byId('reload').hidden = true

@@ -8,7 +8,7 @@
 <script defer src="/walkthrough.js"></script>
 </head>
 <body>
-<header><strong><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor"/><path d="M24 6 19 19 8 26 13 13Z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="#102126"/></svg>Grand Line</strong><span>Simulated work · <span id="storage">Local walkthrough</span></span><span id="host"></span></header>
+<header><strong><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor"/><path d="M24 6 19 19 8 26 13 13Z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="#102126"/></svg>Grand Line</strong><span>Simulated work · <span id="storage">Local walkthrough</span></span><button id="host" aria-haspopup="dialog" disabled>Local host</button></header>
 <main>
 <div class="row"><h1 id="overview" tabindex="-1">Fleet overview</h1><button id="jump">Inbox</button><button id="refresh" title="Refresh"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg><span>Refresh</span></button></div>
 <div class="freshness"><p role="status" id="status">Opening local workspace…</p><small id="stamp"></small></div>
@@ -27,6 +27,15 @@
 </aside>
 </div>
 </main>
+<dialog id="metrics" aria-labelledby="metrics-title">
+<div class="row"><h2 id="metrics-title">Local host</h2><button id="close-metrics" autofocus>Close</button></div>
+<p id="metrics-status"></p>
+<h3>Machine</h3>
+<dl id="machine"></dl>
+<h3>Grand Line server</h3>
+<dl id="process"></dl>
+<small>Memory covers the server process only. Writes count bytes attributed to that process since its first sample. Linux supplies these readings. Rates need two samples between 0.2 and 30 seconds apart.</small>
+</dialog>
 <dialog id="history" aria-labelledby="history-title">
 <div class="row"><h2 id="history-title"></h2><button id="close-history" autofocus>Close</button></div>
 <p id="history-summary"></p>
