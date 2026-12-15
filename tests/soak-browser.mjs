@@ -58,8 +58,14 @@ test('open review survives changing activity and a sleeping client', {timeout:(m
   phone.on('request', req => { if (req.url() === origin + '/api/state') phoneReads++ })
   desktop.on('request', req => { if (req.url() === origin + '/api/state') activeReads++ })
   const startTime = performance.now()
+  let lastPeak = 0
   const sample = async minute => {
     const {host} = await get()
+    if (host.process_peak_rss_bytes != null) {
+      assert.ok(host.process_peak_rss_bytes >= lastPeak)
+      assert.ok(host.process_peak_rss_bytes >= (host.process_rss_bytes ?? 0))
+      lastPeak = host.process_peak_rss_bytes
+    }
     const [active, sleeping] = await Promise.all(sessions.map(retained))
     const seconds = (performance.now() - startTime) / 1000
     console.log(JSON.stringify({minute, seconds, activeReads, phoneReads, active, sleeping,

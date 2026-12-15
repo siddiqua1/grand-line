@@ -1,4 +1,4 @@
-//! Host and process counters. Only the latest CPU and write baselines stay in memory.
+//! Host and process counters. The monitor keeps CPU and write baselines and the highest observed resident memory.
 use serde::Serialize;
 
 #[derive(Default, Serialize)]
@@ -40,6 +40,7 @@ mod linux {
         cpu: Option<(Instant, [u64; 8])>,
         writes: Option<(Instant, u64)>,
         write_baseline: Option<u64>,
+        peak_rss: Option<u64>,
     }
 
     fn counters(input: &str) -> Option<[u64; 8]> {
@@ -106,6 +107,14 @@ mod linux {
     }
 
     impl Monitor {
+        fn resident_memory(&mut self, status: Option<&str>) -> (Option<u64>, Option<u64>) {
+            let rss = status.and_then(|s| memory(s, "VmRSS:"));
+            let high = status.and_then(|s| memory(s, "VmHWM:"));
+            // A later VmHWM sample can be lower than a reading already displayed.
+            self.peak_rss = self.peak_rss.max(high).max(rss);
+            (rss, self.peak_rss)
+        }
+
         // An exec launcher can contribute writes before Grand Line starts.
         fn written(&mut self, bytes: Option<u64>) -> Option<u64> {
             let current = bytes?;
@@ -134,13 +143,14 @@ mod linux {
 
         pub fn sample(&mut self) -> Snapshot {
             let cpu = read("/proc/stat", 512).as_deref().and_then(counters);
-            let status = read("/proc/self/status", 4096);
+            let (process_rss_bytes, process_peak_rss_bytes) =
+                self.resident_memory(read("/proc/self/status", 4096).as_deref());
             let writes = read("/proc/self/io", 1024).as_deref().and_then(write_bytes);
             let now = Instant::now();
             Snapshot {
                 cpu_percent: self.utilization(now, cpu),
-                process_rss_bytes: status.as_deref().and_then(|s| memory(s, "VmRSS:")),
-                process_peak_rss_bytes: status.as_deref().and_then(|s| memory(s, "VmHWM:")),
+                process_rss_bytes,
+                process_peak_rss_bytes,
                 process_write_bytes_since_baseline: self.written(writes),
                 process_write_bytes_per_second: self.write_rate(now, writes),
                 memory_available_bytes: read("/proc/meminfo", 4096)
@@ -208,6 +218,27 @@ mod linux {
             assert_eq!(
                 write_bytes("wchar: 4096\nwrite_bytes: 1024\ncancelled_write_bytes: 512"),
                 Some(1024)
+            );
+        }
+
+        #[test]
+        fn peak_memory_keeps_the_highest_observation_until_restart() {
+            let mut monitor = Monitor::default();
+            assert_eq!(monitor.resident_memory(None), (None, None));
+            assert_eq!(
+                monitor.resident_memory(Some("VmRSS: 12 kB\nVmHWM: 32 kB")),
+                (Some(12288), Some(32768))
+            );
+            let lower = Some("VmRSS: 8 kB\nVmHWM: 10 kB");
+            assert_eq!(monitor.resident_memory(lower), (Some(8192), Some(32768)));
+            assert_eq!(
+                monitor.resident_memory(Some("VmRSS: 64 kB")),
+                (Some(65536), Some(65536))
+            );
+            assert_eq!(monitor.resident_memory(None), (None, Some(65536)));
+            assert_eq!(
+                Monitor::default().resident_memory(lower),
+                (Some(8192), Some(10240))
             );
         }
 

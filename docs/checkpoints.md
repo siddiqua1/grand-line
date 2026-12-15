@@ -487,3 +487,11 @@ Formatting, Clippy, deslop-please, **just check** (64 Rust and two Node tests), 
 A delayed save for Atlas used to advance an open Relay review from failed r2 to passing r4 without warning. Following the active project's link from a default view could also advance the review. Both scenarios now preserve the earlier evidence and keep stale controls disabled. The save status names the project when it differs from the open review. **Review latest** still advances explicitly, as does manual **Refresh**.
 
 Both regressions failed before the fixes and passed afterward. Formatting, Clippy, deslop-please, **just check** (64 Rust and two Node tests) and **just walkthrough-test** (20 Chromium and two recovery cases) passed. The one-hour session test began on the preceding build. Next, compare early and late readings, including state recovery on restart.
+
+## Sixty-first checkpoint · Peak memory over an hour
+
+Two **just soak-browser 60** runs each saved 120 changes, kept both Relay inspections open, skipped reads during simulated phone sleep and recovered state on restart. On the original build the reported Linux peak fell from 7,237,632 bytes at minute nine to 6,668,288 at minute 22. The server monitor now retains the largest resident or high-water reading in memory. A new process starts a new measurement.
+
+The updated release finished with current RSS of 5,623,808 bytes and peak RSS of 7,200,768 bytes. Every minute the peak equaled or exceeded all prior samples. The server accumulated 0.42 CPU seconds and 4,915,200 write bytes versus 0.40 seconds and the same write count originally. The desktop made 720 reads and the phone made 120. Both retained 463 DOM nodes and 63 listeners at each minute from one to 60. Final JS heaps after forced collection were 2,076,512 and 2,079,532 bytes. This covers a single machine and simulated work. Browser process memory, provider processes and actual SSD wear remain unmeasured.
+
+Formatting, Clippy, deslop-please, **just check** (65 Rust and two Node tests) and **just walkthrough-test** (20 Chromium and two recovery cases) passed. Next, verify the return experience after the dashboard loses its connection for an extended period while other clients make decisions.
