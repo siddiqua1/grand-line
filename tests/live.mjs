@@ -39,6 +39,7 @@ test('approval hints disappear on disconnect and during replay', async () => {
   assert.match(fields.signal.textContent, /Catching up/)
   page = { head: 3, events: [event(3, 'Git probe started')] }
   await tick()
+  assert.match(fields.next.textContent, /cancel 3/)
   assert.match(fields.next.textContent, /recover 3/)
   page = { head: 4, events: [event(4, 'Git version probe passed')] }
   await tick()

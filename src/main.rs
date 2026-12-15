@@ -4,7 +4,7 @@ use tiny_http::{Header, Response, Server};
 
 type Outcome = Result<(), Box<dyn Error + Send + Sync>>;
 
-const CHECKPOINT_HELP: &str = "checkpoint propose <goal> | serve | status | approve <revision> | decline <revision> | verify <revision> | recover <revision>";
+const CHECKPOINT_HELP: &str = "checkpoint propose <goal> | serve | status | approve <revision> | decline <revision> | verify <revision> | cancel <revision> | recover <revision>";
 
 fn main() -> Outcome {
     let args: Vec<_> = env::args().skip(1).collect();
@@ -18,6 +18,7 @@ fn main() -> Outcome {
                 Some("propose")=>db.propose(value()?)?,
                 Some("approve"|"decline")=>db.decide(value()?.parse()?,args[1]=="approve")?,
                 Some("verify")=>db.verify(value()?.parse()?)?,
+                Some("cancel")=>db.cancel(value()?.parse()?)?,
                 Some("recover")=>db.recover(value()?.parse()?)?,
                 Some("status")=>db.latest()?,
                 _=>return Err(CHECKPOINT_HELP.into())

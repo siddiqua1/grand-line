@@ -43,3 +43,11 @@ The fixed Git version check consumes one approval and records its start before l
 A Linux smoke test killed the supervisor while a disposable local Git stand-in slept. A competing verify and premature recovery both failed. Recovery after exit recorded an unknown result, replay was rejected and the revision stayed unchanged after the stand-in exited. A separate timeout test stopped a ten-second sleeper with a 50 ms limit. The normal direct-child limit is five seconds. The full gate passed 13 Rust tests and one Node test.
 
 The lock guards the supervisor only. A child can outlive a crashed supervisor, and arbitrary descendants are not contained. This remains a read-only fixed probe. Next, exercise process-tree containment and cancellation with a disposable fixture before allowing general worker commands.
+
+## Fifth checkpoint · supervised cancellation
+
+The local CLI accepts a revision-bound cancellation request. The live timeline separates the request from its confirmation and shows recovery instructions. Publishing a result is serialized with cancellation. If cancellation wins, a late result cannot count as passing evidence.
+
+Two Linux integration fixtures launched a disposable Git stand-in with a sleeping child. The child stopped both on cancellation and after normal parent exit. Tests also covered stale requests, interrupted cancellation, replacement blocking and refusal to reuse an approval. The full gate passed 16 Rust tests and one Node test.
+
+This is process-group cleanup with a live supervisor. A detached process or a supervisor crash can still leave work running. Non-Linux targets retain direct-child cleanup and were not tested here. Keep general commands disabled. Next, test an independent lifetime guard for supervisor death or advance the configuration and provider reservation workflow while containment remains gated.

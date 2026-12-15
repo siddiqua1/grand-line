@@ -39,9 +39,20 @@ fn snapshot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Snapshot> {
 pub struct Checkpoint(Connection, Option<File>);
 
 const RUNNING: &str = "Git probe started";
+const STOPPING: &str = "Git probe cancellation requested";
+const CANCELLED: &str = "Git probe cancelled";
 const UNKNOWN: &str = "Git probe outcome unknown";
 
-fn run_probe(command: &mut Command, limit: Duration) -> &'static str {
+fn run_probe(
+    command: &mut Command,
+    limit: Duration,
+    mut cancelled: impl FnMut() -> Result<bool>,
+) -> &'static str {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     let Ok(mut child) = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -52,26 +63,61 @@ fn run_probe(command: &mut Command, limit: Duration) -> &'static str {
     };
     let started = Instant::now();
     let outcome = loop {
+        match cancelled() {
+            Ok(true) => break Some(CANCELLED),
+            Err(_) => break Some(UNKNOWN),
+            Ok(false) => {}
+        }
+        #[cfg(target_os = "linux")]
+        {
+            // Keep the group leader unreaped until cleanup so its PID cannot be reused.
+            use rustix::process::{Pid, WaitIdOptions as Flags, waitid};
+            match waitid(
+                rustix::process::WaitId::Pid(Pid::from_child(&child)),
+                Flags::EXITED | Flags::NOHANG | Flags::NOWAIT,
+            ) {
+                Ok(Some(_)) => break None,
+                Ok(None) => {}
+                Err(rustix::io::Errno::INTR) => {}
+                Err(rustix::io::Errno::CHILD) => return UNKNOWN,
+                Err(_) => break Some(UNKNOWN),
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         match child.try_wait() {
-            Ok(Some(status)) if status.success() => return "Git version probe passed",
-            Ok(Some(_)) => return "Git version probe failed",
-            Err(_) => break UNKNOWN,
+            Ok(Some(status)) => return exit_state(status),
             Ok(None) => {}
+            Err(_) => break Some(UNKNOWN),
         }
         let remaining = limit.saturating_sub(started.elapsed());
         if remaining.is_zero() {
-            break "Git probe timed out";
+            break Some("Git probe timed out");
         }
-        thread::sleep(remaining.min(Duration::from_millis(20)));
+        thread::sleep(remaining.min(Duration::from_millis(40)));
     };
-    if child.kill().is_err() {
+    #[cfg(target_os = "linux")]
+    let stopped = {
+        use rustix::process::{Pid, Signal, kill_process_group};
+        kill_process_group(Pid::from_child(&child), Signal::KILL).is_ok()
+    };
+    #[cfg(not(target_os = "linux"))]
+    let stopped = child.kill().is_ok();
+    if !stopped {
         let _ = child.try_wait();
         return UNKNOWN;
     }
-    if child.wait().is_err() {
-        return UNKNOWN;
+    match child.wait() {
+        Ok(status) => outcome.unwrap_or_else(|| exit_state(status)),
+        Err(_) => UNKNOWN,
     }
-    outcome
+}
+
+fn exit_state(status: std::process::ExitStatus) -> &'static str {
+    if status.success() {
+        "Git version probe passed"
+    } else {
+        "Git version probe failed"
+    }
 }
 
 impl Checkpoint {
@@ -141,9 +187,9 @@ impl Checkpoint {
         Ok(self.0.query_row(
             "INSERT INTO checkpoint(state,goal)
              SELECT 'Awaiting decision',?1 WHERE NOT EXISTS(
-                SELECT 1 FROM checkpoint WHERE revision=(SELECT max(revision) FROM checkpoint) AND state=?2)
+                SELECT 1 FROM checkpoint WHERE revision=(SELECT max(revision) FROM checkpoint) AND state IN (?2,?3))
              RETURNING revision,state,goal,observed_at",
-            params![goal,RUNNING], snapshot,
+            params![goal,RUNNING,STOPPING], snapshot,
         ).optional()?.ok_or("Finish or recover the active probe before replacing this goal")?)
     }
 
@@ -182,17 +228,51 @@ impl Checkpoint {
         result
     }
 
+    pub fn cancel(&mut self, revision: i64) -> Result<Snapshot> {
+        self.transition(revision, RUNNING, STOPPING)
+    }
+
     pub fn verify(&mut self, revision: i64) -> Result<Snapshot> {
         self.exclusive(|| {
             let claim = self.transition(revision, "Ready for probe", RUNNING)?;
-            let outcome = run_probe(Command::new("git").arg("--version"), Duration::from_secs(5));
-            self.transition(claim.revision, RUNNING, outcome)
+            let outcome = run_probe(
+                Command::new("git").arg("--version"),
+                Duration::from_secs(5),
+                || Ok(self.latest()?.revision != claim.revision),
+            );
+            // Serialize a last-moment cancellation with publication of the result.
+            let tx = rusqlite::Transaction::new_unchecked(
+                &self.0,
+                rusqlite::TransactionBehavior::Immediate,
+            )?;
+            let latest = self.latest()?;
+            let result = if latest.state == STOPPING && latest.revision == claim.revision + 1 {
+                self.transition(
+                    latest.revision,
+                    STOPPING,
+                    if outcome == UNKNOWN {
+                        UNKNOWN
+                    } else {
+                        CANCELLED
+                    },
+                )?
+            } else {
+                self.transition(claim.revision, RUNNING, outcome)?
+            };
+            tx.commit()?;
+            Ok(result)
         })
     }
 
     /// Loss of the supervisor proves neither success nor termination of its child.
     pub fn recover(&mut self, revision: i64) -> Result<Snapshot> {
-        self.exclusive(|| self.transition(revision, RUNNING, UNKNOWN))
+        self.exclusive(|| {
+            let current = self.latest()?;
+            if !matches!(current.state.as_str(), RUNNING | STOPPING) {
+                return Err("Expected a pending probe".into());
+            }
+            self.transition(revision, &current.state, UNKNOWN)
+        })
     }
 }
 
@@ -236,6 +316,20 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_cancellation_needs_reconciliation() -> Result<()> {
+        let mut db = Checkpoint::open(Path::new(":memory:"))?;
+        db.propose("Git")?;
+        db.decide(1, true)?;
+        db.transition(2, "Ready for probe", RUNNING)?;
+        db.cancel(3)?;
+        assert!(db.propose("replacement").is_err());
+        assert!(db.recover(3).is_err());
+        assert_eq!(db.recover(4)?.state, UNKNOWN);
+        assert!(db.verify(2).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn completed_claim_is_single_use() -> Result<()> {
         let mut db = Checkpoint::open(Path::new(":memory:"))?;
         db.propose("Git")?;
@@ -254,7 +348,11 @@ mod tests {
     fn hanging_probe_times_out() {
         let before = Instant::now();
         assert_eq!(
-            run_probe(Command::new("sleep").arg("10"), Duration::from_millis(50)),
+            run_probe(
+                Command::new("sleep").arg("10"),
+                Duration::from_millis(50),
+                || Ok(false)
+            ),
             "Git probe timed out"
         );
         assert!(before.elapsed() < Duration::from_secs(5));
@@ -265,7 +363,8 @@ mod tests {
         assert_eq!(
             run_probe(
                 &mut Command::new("./nonexistent-grand-line-fixture"),
-                Duration::from_secs(1)
+                Duration::from_secs(1),
+                || Ok(false)
             ),
             "Git probe could not start"
         );

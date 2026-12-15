@@ -30,7 +30,9 @@ function command() {
   switch (rows.at(-1)?.state) {
     case 'Awaiting decision': return run + 'approve ' + cursor + '\n' + run + 'decline ' + cursor
     case 'Ready for probe': return run + 'verify ' + cursor
-    case 'Git probe started': return 'If the supervisor exited, mark this outcome unknown with:\n' + run + 'recover ' + cursor
+    case 'Git probe started': return run + 'cancel ' + cursor + '\nIf the supervisor exited: ' + run + 'recover ' + cursor
+    case 'Git probe cancellation requested': return 'Waiting for confirmation. If the supervisor exited: ' + run + 'recover ' + cursor
+    case 'Git probe cancelled': return 'The probe was cancelled. A new attempt requires fresh approval.'
     case 'Git probe outcome unknown': return 'Check for a surviving Git process. Propose a fresh goal after reconciliation.'
     default: return ''
   }
@@ -50,6 +52,7 @@ async function update() {
     }
     const caughtUp = cursor === head
     if (!caughtUp) delay = 100
+    else if (['Git probe started', 'Git probe cancellation requested'].includes(rows.at(-1)?.state)) delay = 300
     byId('signal').classList.toggle('stale', !caughtUp)
     put('signal', caughtUp ? 'Connected' : 'Catching up · displayed evidence may be stale')
     put('heartbeat', 'Last server response · ' + new Date().toLocaleTimeString())
