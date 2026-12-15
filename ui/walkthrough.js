@@ -190,9 +190,13 @@ function workflow(project) {
   const {workflow: nodes, name, evidence, choice} = project
   const container = item('div', null, 'workflow')
   const view = item('div', null, graph ? 'graph' : 'board')
+  view.setAttribute('role', 'group')
+  view.setAttribute('aria-label', name + (graph ? ' · Log Pose' : ' · Board'))
   const info = item('div', null, 'inspection')
   info.setAttribute('aria-live', 'polite')
   const labels = ids => ids.map(id => nodes.find(node => node.id === id).label).join(', ')
+  const requires = node => 'Requires ' + labels(node.requires)
+  const blockers = node => 'Blocked by ' + labels(node.blockers)
   function inspect(node) {
     inspected = node?.id
     for (const el of view.children) el.setAttribute('aria-pressed', String(el.dataset.node === inspected))
@@ -201,7 +205,7 @@ function workflow(project) {
     if (!node) return
     const children = nodes.filter(other => other.requires.includes(node.id))
     info.append(item('strong', node.label + ' · ' + node.state))
-    if (node.requires.length) info.append(item('small', 'Requires ' + labels(node.requires)))
+    if (node.requires.length) info.append(item('small', requires(node)))
     if (children.length) info.append(item('small', 'Feeds ' + children.map(c => c.label).join(', ')))
     if (node.id === 'prototype') info.append(item('p', scenarios[name].goal + ' · fictional inputs'))
     if (node.id === 'decision') info.append(item('p', choice === null ? scenarios[name].question : scenarios[name].options[choice][0]))
@@ -209,12 +213,16 @@ function workflow(project) {
       const check = evidence?.checks[node.check]
       info.append(item('p', check ? check.criterion + ' · ' + check.observed : scenarios[name].requirement))
     }
-    if (node.blockers?.length) info.append(item('p', 'Blocked by ' + labels(node.blockers), 'pending'))
+    if (node.blockers?.length) info.append(item('p', blockers(node), 'pending'))
     if (node.id === 'result' && !node.blockers.length) info.append(item('p', 'Both local checks passed for decision r' + project.decision_revision + '.'))
   }
   for (const node of nodes) {
     const el = button(node.label, () => inspect(inspected === node.id ? null : node))
     el.dataset.node = node.id
+    if (node.requires.length) {
+      const description = requires(node) + (node.blockers?.length ? '. ' + blockers(node) : '')
+      el.setAttribute('aria-description', description)
+    }
     const color = ['failed', 'expired', 'open'].includes(node.state) ? 'pending' : ['passed', 'ready', 'selected'].includes(node.state) ? 'passed' : 'muted'
     el.append(item('small', node.state, color))
     view.append(el)
@@ -320,9 +328,13 @@ function renderReview(project) {
   detail.open = review?.name === name && !!focus.querySelector('.inputs[open]')
   routing.open = review?.name === name && !!focus.querySelector('.allocation[open]')
   review = project
-  focus.replaceChildren(head, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
+  const requirement = item('p', scenario.requirement, 'requirement')
+  requirement.id = 'requirement'
+  focus.replaceChildren(head, item('h3', scenario.question), requirement)
+  byId('focus').setAttribute('aria-describedby', evidence ? 'results' : 'requirement')
   if (evidence) {
     const results = item('div', null, 'results')
+    results.id = 'results'
     results.append(item('strong', evidence.checks.filter(c => c.passed).length + ' of ' + evidence.checks.length + ' checks passed'), item('small', 'Local sample · decision r' + project.decision_revision))
     for (const check of evidence.checks) {
       const row = item('p', check.criterion)
@@ -452,9 +464,10 @@ function showState(next, background, message) {
     return
   }
   byId('reload').hidden = true
-  const changed = !state || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
+  const opening = !state
+  const changed = opening || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
   const recovered = offline
-  if (!state) {
+  if (opening) {
     initialProject = next.start_view.project
     graph = next.start_view.layout === 'graph'
   }
@@ -472,6 +485,7 @@ function showState(next, background, message) {
     review = selected()
     if (focused) byId('focus').focus({preventScroll: true})
   }
+  if (opening && location.hash === '#' + review.name && document.activeElement === document.body) jumpTo('focus')
   if (changed || recovered || !background || message) {
     renderStatus(message)
   }

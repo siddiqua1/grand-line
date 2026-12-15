@@ -39,7 +39,7 @@ nav span{flex:1}
 .graph{display:grid;grid-template-columns:1fr 1fr;gap:32px 16px}
 .graph button{position:relative;grid-column:span 2;width:66%;justify-self:center}
 .graph [data-node^=check]{grid-column:span 1;width:100%}
-.graph [data-node=decision]::before{content:'↓';position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);color:var(--mint)}
+.graph [data-node=decision]::before{content:'↓' / '';position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);color:var(--mint)}
 .graph [data-node^=check]::before,.graph [data-node^=check]::after{content:'';position:absolute;left:50%;width:calc(50% + 10px);height:16px;border-left:1px solid var(--mint)}
 .graph [data-node^=check]::before{bottom:100%;border-top:1px solid var(--mint)}
 .graph [data-node^=check]::after{top:100%;border-bottom:1px solid var(--mint)}

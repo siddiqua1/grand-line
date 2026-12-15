@@ -381,3 +381,11 @@ Keyboard focus follows the same event when activity moves. If another tab resolv
 The new 320 × 568 Chromium test first reproduced the jump from the inbox to the page header. It now passes through cross-tab resolution, server shutdown and reconnect, a stale decision, history, sample inputs, Log Pose blockers, refresh, reopening and a passing choice using only the keyboard in the reviewing tab. Eight additional consecutive runs passed. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (four Chromium cases and recovery) passed.
 
 Browser role and focus checks do not verify speech output or physical device interaction. Next, inspect how the project and graph read in the browser accessibility tree, including changing evidence and the keyboard reading order.
+
+## Forty-seventh checkpoint · Project links and graph descriptions
+
+Direct links such as **/#Prism** focus the requested project when the page opens. The focused region describes the current criterion or its result. Board and Log Pose have project-specific group names, and each dependent node describes its prerequisites and blockers. The decorative arrow stays out of the Decision button name.
+
+A direct link initially left focus on the document. The new browser test verifies focus and queries Chromium's accessibility tree at 390 and 1280 pixels. It checks the 180-pixel failure, the blocked result, removal of the old outcome on reopen and the passing overlay choice. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (five Chromium cases and recovery) passed.
+
+Speech output and other browser engines remain untested. Next, verify a complete cold return to a saved workspace with mixed project states and give testers a repeatable way to evaluate triage.
