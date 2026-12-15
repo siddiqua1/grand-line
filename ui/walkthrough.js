@@ -136,6 +136,7 @@ function renderFleet() {
   const project = selected()
   const active = document.activeElement
   const list = active.closest('#activity, #projects, #inbox, #capacity')
+  const position = list && [...list.querySelectorAll('a')].indexOf(active)
   renderInbox()
   byId('projects').replaceChildren(...state.projects.map(p => {
     const link = projectLink(p.name, null)
@@ -156,6 +157,7 @@ function renderFleet() {
   byId('activity').replaceChildren(...state.activity.slice(0, 5).map(event => {
     const row = item('li', null)
     const link = projectLink(event.project, event.project + ' · ' + eventLabel(event.project, event.event, event.choice))
+    link.dataset.event = event.id
     const when = timestamp(event.observed_at)
     when.textContent = when.title
     row.append(link, when)
@@ -177,9 +179,10 @@ function renderFleet() {
     return row
   }))
   if (list) {
-    const target = [...list.querySelectorAll('a')].find(link => link.hash === active.hash)
-    const fallback = target || byId('jump')
-    fallback.focus({preventScroll: true})
+    const links = [...list.querySelectorAll('a')]
+    const target = links.find(link => link.hash === active.hash && link.dataset.event === active.dataset.event)
+    const replacement = target || links[position] || links.at(-1) || byId('decisions')
+    replacement.focus()
   }
 }
 let inspected
@@ -368,7 +371,7 @@ function recoveryMessage(project, submission) {
 }
 function updateControls() {
   const stale = review && (review.name !== selected().name || review.revision !== selected().revision)
-  const activeAction = document.activeElement.matches('[data-action]')
+  const active = document.activeElement
   const current = review && selected()
   const submission = review && unresolved.get(review.name)
   const switched = !byId('reload').hidden
@@ -401,7 +404,11 @@ function updateControls() {
     byId('preference').classList.toggle('pending', viewConflict)
     byId('preference').textContent = note + 'New tabs open ' + saved.project + ' in ' + (saved.layout === 'graph' ? 'Log Pose' : 'Board') + '.'
   }
-  if (activeAction && stale && !offline) byId('latest').focus({preventScroll: true})
+  if (active === latest && notice.hidden) jumpTo('focus')
+  if (!busy && active.matches('[data-action]:disabled, #save-view:disabled')) {
+    if (stale || offline) latest.focus()
+    else byId('preference').focus()
+  }
 }
 function size(bytes, suffix = '') {
   if (!Number.isFinite(bytes)) return 'Unavailable'
@@ -480,6 +487,7 @@ function renderStatus(message = '') {
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return
   const savingView = payload?.command.start_view
+  const initiator = document.activeElement
   const controller = new AbortController()
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
   if (background) poll = controller
@@ -518,11 +526,13 @@ async function sync(payload, background = false) {
     }
     renderFreshness()
     updateControls()
-    if (savingView && payload.project === review?.name && !offline) {
-      byId('preference').focus({preventScroll:true})
-    } else if (payload && payload.project === review?.name) {
-      if (offline) jumpTo('focus')
-      else byId('focus').focus({preventScroll: true})
+    if (!background && document.activeElement === document.body) {
+      if (initiator === byId('refresh')) initiator.focus()
+      else if (initiator === byId('latest') && !byId('notice').hidden) initiator.focus()
+      else if (initiator === byId('latest') || (payload && payload.project === review?.name)) {
+        if (savingView && !offline) byId('preference').focus()
+        else jumpTo('focus')
+      }
     }
   }
 }
