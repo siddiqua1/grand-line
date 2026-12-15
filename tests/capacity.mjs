@@ -17,7 +17,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
       {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true, verification: null},
       {project: 'Atlas', unit: 'mixed', revision: 2, git: true, inspection_failed: true, verification: {local: 1, reported: 2}},
       {project: 'Atlas', unit: 'manual', revision: 2, git: true, verification: {local: 0, reported: 1}},
-      {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null, capacity_block: {requested: 20, routes: [{provider: 'codex', available: 8, shortfall: 12}]}},
+      {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null, capacity_block: {requested: 20, routes: [{provider: 'codex', available: 8, shortfall: 12, retry_min: 1},
+        {provider: 'pi', available: 4, shortfall: 16, retry_min: null},
+        {provider: 'opencode', available: 9, shortfall: 11, retry_min: 9}]}},
       {project: 'Atlas', unit: 'last', revision: 2, git: true, capacity_block: {requested: 10, routes: []}}],
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
@@ -53,12 +55,24 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(fields.pending.children[4].className, /warning/)
   assert.match(details[5], /No later provider/)
   assert.doesNotMatch(details[5], /Awaiting resume/)
+  const preview = () => fields.pending.children[4].children[2]?.textContent
+  assert.equal(preview(), 'Retry preview (points) · 1–8 → codex / 9 → opencode')
   const project = fields.projects.children[0]
   available = false
   await tick()
   assert.match(fields.signal.textContent, /stale/)
   assert.equal(fields.projects.children[0], project)
+  assert.equal(preview(), undefined)
   available = true
+  await tick()
+  assert.match(preview(), /1–8 → codex/)
+  report.pending_handoffs[4].inspection_failed = true
+  await tick()
+  assert.equal(preview(), undefined)
+  report.pending_handoffs[4].inspection_failed = false
+  report.pending_handoffs[4].capacity_block.routes = [{provider: 'codex', available: 0, shortfall: 20, retry_min: null}]
+  await tick()
+  assert.match(preview(), /No capacity available/)
   report.pending_handoffs = []
   report.projects = {}
   report.recent = []

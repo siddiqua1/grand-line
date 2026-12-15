@@ -258,17 +258,15 @@ const SAVE: [&str; 6] = [
 ];
 const RESUME: [&str; 6] = ["resume", "atlas", "index", "base-1", "finish", "20"];
 
-#[test]
-fn concurrent_resumes_share_one_checkpoint_and_charge_once() {
-    let ws = Workspace::new("resume");
-    ws.activate_example();
-    ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
-    let saved = ws.simulate(&SAVE);
-    assert_eq!(saved["created"], true);
-    assert_eq!(ws.simulate(&SAVE)["created"], false);
+fn assert_single_resume(
+    ws: &Workspace,
+    request: &[&str],
+    checkpoint: &Value,
+    expected_provider: &str,
+) {
     let workers: Vec<_> = (0..5)
         .map(|_| {
-            ws.simulation(&RESUME)
+            ws.simulation(request)
                 .stdout(std::process::Stdio::piped())
                 .spawn()
                 .unwrap()
@@ -279,9 +277,9 @@ fn concurrent_resumes_share_one_checkpoint_and_charge_once() {
         let result = worker.wait_with_output().unwrap();
         assert!(result.status.success());
         let reply: Value = serde_json::from_slice(&result.stdout).unwrap();
-        assert_eq!(reply["checkpoint"], saved["checkpoint"]);
+        assert_eq!(&reply["checkpoint"], checkpoint);
         assert_eq!(reply["source_provider"], "antigravity");
-        assert_eq!(reply["decision"]["provider"], "codex");
+        assert_eq!(reply["decision"]["provider"], expected_provider);
         match reply["decision"]["state"].as_str() {
             Some("claimed") => wins += 1,
             Some("replay") => {}
@@ -289,6 +287,18 @@ fn concurrent_resumes_share_one_checkpoint_and_charge_once() {
         }
     }
     assert_eq!(wins, 1);
+}
+
+#[test]
+fn concurrent_resumes_share_one_checkpoint_and_charge_once() {
+    let ws = Workspace::new("resume");
+    ws.activate_example();
+    ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
+    let saved = ws.simulate(&SAVE);
+    assert_eq!(saved["created"], true);
+    assert_eq!(ws.simulate(&SAVE)["created"], false);
+    assert_single_resume(&ws, &RESUME, &saved["checkpoint"], "codex");
+
     let status = ws.simulate(&["status"]);
     assert_eq!(
         status["projects"]["atlas"],
@@ -344,7 +354,7 @@ fn blocked_resume_keeps_checkpoint_and_never_returns_to_source() {
     assert_eq!(
         report["pending_handoffs"][0]["capacity_block"],
         serde_json::json!({
-            "requested":20,"routes":[{"provider":"codex","available":10,"shortfall":10}]
+            "requested":20,"routes":[{"provider":"codex","available":10,"shortfall":10,"retry_min":1}]
         })
     );
     let mut smaller = RESUME;
@@ -410,12 +420,16 @@ impl Workspace {
         let ws = Self::new(case);
         ws.activate_example();
         ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
-        fs::create_dir(ws.0.join("fixture")).unwrap();
-        ws.git(&["init", "--template="]);
-        ws.write_evidence(PASS);
-        ws.git(&["add", "grand-line-evidence.json"]);
-        ws.git(&["commit", "-m", "Record synthetic passing evidence"]);
+        ws.init_fixture();
         ws
+    }
+
+    fn init_fixture(&self) {
+        fs::create_dir(self.0.join("fixture")).unwrap();
+        self.git(&["init", "--template="]);
+        self.write_evidence(PASS);
+        self.git(&["add", "grand-line-evidence.json"]);
+        self.git(&["commit", "-m", "Record synthetic passing evidence"]);
     }
 
     fn write_evidence(&self, record: &str) {
@@ -735,7 +749,7 @@ fn blocked_handoff_tracks_shared_usage_and_latest_request_until_policy_changes()
     assert_eq!(
         report["pending_handoffs"][0]["capacity_block"],
         serde_json::json!({
-            "requested":90,"routes":[{"provider":"codex","available":65,"shortfall":25}]
+            "requested":90,"routes":[{"provider":"codex","available":65,"shortfall":25,"retry_min":1}]
         })
     );
     ws.simulate(&["claim", "other", "more", "review", "10"]);
@@ -748,4 +762,59 @@ fn blocked_handoff_tracks_shared_usage_and_latest_request_until_policy_changes()
     ws.config(&["activate", &ticket]);
     let report = reader.simulate("trial", None).unwrap();
     assert!(report["pending_handoffs"][0]["capacity_block"].is_null());
+}
+
+#[test]
+fn concurrent_git_retries_follow_the_first_eligible_range_and_charge_once() {
+    let ws = Workspace::new("multi-route");
+    fs::write(
+        ws.0.join("routes.toml"),
+        r#"
+layout = "fleet"
+[profiles]
+implementation = "antigravity"
+review = "codex"
+[fallbacks]
+implementation = ["codex", "opencode", "pi", "claude"]
+[provider_reserves]
+codex = 90
+opencode = 60
+pi = 70
+claude = 50
+"#,
+    )
+    .unwrap();
+    let staged = ws.config(&["stage", "routes.toml"]);
+    ws.config(&["activate", staged["ticket"].as_str().unwrap()]);
+    ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
+    ws.init_fixture();
+    ws.simulate(&["approve-contract", "atlas", "index", "0", "unit"]);
+    let saved = ws.simulate(&SAVE_GIT);
+    let mut request = RESUME_GIT;
+    request[5] = "60";
+    assert_eq!(ws.simulate(&request)["decision"]["state"], "blocked");
+    let report = ws.simulate(&["status"]);
+    assert_eq!(
+        report["pending_handoffs"][0]["capacity_block"]["routes"],
+        serde_json::json!([
+            {"provider":"codex","available":10,"shortfall":50,"retry_min":1},
+            {"provider":"opencode","available":40,"shortfall":20,"retry_min":11},
+            {"provider":"pi","available":30,"shortfall":30,"retry_min":null},
+            {"provider":"claude","available":50,"shortfall":10,"retry_min":41}
+        ])
+    );
+    let changed = ws.simulate(&["claim", "relay", "review", "review", "10"]);
+    let routes = &changed["pending_handoffs"][0]["capacity_block"]["routes"];
+    assert_eq!(routes[0]["retry_min"], Value::Null);
+    assert_eq!(routes[1]["retry_min"], 1);
+
+    request[5] = "40";
+    assert_single_resume(&ws, &request, &saved["checkpoint"], "opencode");
+    let after = ws.simulate(&["status"]);
+    assert_eq!(
+        after["projects"]["atlas"],
+        serde_json::json!({"antigravity":90,"opencode":40})
+    );
+    assert_eq!(after["pending_handoffs"], serde_json::json!([]));
+    assert_eq!(after["balances"]["opencode"]["available"], 0);
 }

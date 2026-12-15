@@ -239,9 +239,13 @@ impl Settings {
                     let role: String = row.get(10)?;
                     let source: String = row.get(11)?;
                     let mut remaining = Vec::new();
+                    let mut covered = 0;
                     for (provider, _) in config.routes(&role,Some(&source))? {
                         let available = balances[provider].available;
-                        remaining.push(json!({"provider":provider,"available":available,
+                        // Earlier providers take every request up to their largest available balance.
+                        let retry_min = (available > covered).then_some(covered + 1);
+                        covered = covered.max(available);
+                        remaining.push(json!({"provider":provider,"available":available,"retry_min":retry_min,
                             "shortfall":requested.saturating_sub(available)}));
                     }
                     capacity_block = Some(json!({"requested":requested,"routes":remaining}));

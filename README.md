@@ -67,6 +67,8 @@ The original attempt keeps its 90 points on Antigravity. The resume command take
 
 To see a blocked transfer in a fresh **switch** scenario, try **90** instead of **20** in the resume command. Run **cargo run -- simulate switch serve** to see the request and the 10-point Codex shortfall. Retry with **20** in another terminal to complete the transfer. Refresh recalculates each later provider’s shortfall from current shared balances. If no provider follows the source in policy, the dashboard says so.
 
+For a blocked handoff, **Retry preview** shows which provider would receive each request size at the current balances. For example, if the first two fallbacks have 10 and 40 points available, requests of 1–10 go to the first and 11–40 go to the second. A third provider with 30 available cannot receive a retry while those balances hold. The preview reserves nothing. A retry checks capacity again. Run **cargo test --locked --test configuration concurrent_git_retries** for a disposable four-provider fallback exercise.
+
 A blocked attempt leaves the checkpoint open. A changed base or policy revision prevents a new allocation. A completed handoff cannot be redirected. The label-only commands compare supplied values. Use the following exercise to check a real local artifact.
 
 ### Check a Git-backed handoff

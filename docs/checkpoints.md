@@ -131,3 +131,11 @@ The dashboard reports a past inspection failure. It cannot detect a repair until
 A Git fixture retried with 90 points and saw a 25-point shortfall. Another project consumed 10 points and the same read-only connection then showed a 35-point shortfall. Tests covered label checkpoints, smaller retries, reserve protection, changed approvals and dashboard warnings. Formatting, Clippy, deslop-please and the full check passed with 35 Rust tests and two Node tests.
 
 Points are simulated. A blocked request holds no capacity and requires a manual retry. No live provider or agent ran. Next, exercise multiple fallback providers in one handoff and test that the first eligible provider wins under concurrent retries.
+
+## Sixteenth checkpoint · Retry preview across providers
+
+[Try the fallback exercise](../README.md#resume-an-interrupted-unit-on-another-provider). Blocked handoffs show the request sizes each later provider would receive in policy order. The preview skips providers whose entire range is covered by earlier options. A stale report or failed Git inspection hides the preview.
+
+A disposable Git fixture exercised four fallback providers and a competing project claim. Ten repeated runs each launched five CLI processes retrying the same 40-point transfer. OpenCode won at its exact available limit in every run, with one charge and four replays. Dashboard tests covered overlapping ranges, a single-point range, exhausted capacity and recovery after a failed refresh. Formatting, Clippy, deslop-please and the full check passed with 36 Rust tests and two Node tests.
+
+The preview uses synthetic balances and does not reserve capacity. No agent or provider ran. Next, test two distinct handoffs competing for the same last available fallback points and confirm the second uses the next eligible provider or stays blocked.

@@ -31,9 +31,7 @@ function line(title, detail) {
   return row
 }
 
-function draw(report) {
-  field('scenario').textContent = report.simulation
-  field('pools').replaceChildren(...Object.entries(report.balances).map(pool))
+function drawPending(report, stale = false) {
   const pending = report.pending_handoffs.map(item => {
     const changed = item.revision !== report.active_revision
     const reasons = []
@@ -55,9 +53,24 @@ function draw(report) {
     const row = line(item.project + ' / ' + item.unit,
       (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + item.revision + ' · ' + action + history)
     if (reasons.length) row.className = 'line warning'
+    if (!stale && !changed && !item.needs_evidence && !item.inspection_failed && item.capacity_block?.routes.length) {
+      const ranges = item.capacity_block.routes
+        .filter(route => route.retry_min != null)
+        .map(({ provider, retry_min, available }) => {
+          const size = retry_min === available ? retry_min : retry_min + '–' + available
+          return size + ' → ' + provider
+        })
+      row.append(node('small', ranges.length ? 'Retry preview (points) · ' + ranges.join(' / ') : 'No capacity available for a retry'))
+    }
     return row
   })
   field('pending').replaceChildren(...(pending.length ? pending : [node('p', 'No outstanding handoffs.')]))
+}
+
+function draw(report) {
+  field('scenario').textContent = report.simulation
+  field('pools').replaceChildren(...Object.entries(report.balances).map(pool))
+  drawPending(report)
   const projects = Object.entries(report.projects).map(([project, totals]) => {
     const detail = Object.entries(totals).map(([provider, points]) => provider + ' · ' + points).join('   /   ')
     return line(project, detail)
@@ -79,11 +92,13 @@ async function update() {
     const report = await response.json()
     const content = JSON.stringify(report)
     if (content !== last) draw(report)
+    else if (field('signal').className === 'stale') drawPending(report)
     last = content
     field('stamp').textContent = 'Policy ' + report.active_revision + ' · Checked ' + new Date().toLocaleTimeString()
     field('signal').className = ''
     field('signal').textContent = 'Local simulation · read only'
   } catch {
+    if (last && field('signal').className !== 'stale') drawPending(JSON.parse(last), true)
     field('signal').className = 'stale'
     field('signal').textContent = last ? 'Refresh failed · displayed balances may be stale' : 'Report unavailable · check the server and active settings'
     if (!last) field('scenario').textContent = 'Capacity simulation'
