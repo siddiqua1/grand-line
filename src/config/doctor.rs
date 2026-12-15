@@ -20,10 +20,16 @@ const TOOLS: [(&str, &str); 6] = [
     ("pi", "pi"),
 ];
 
-pub fn doctor(save: Option<&Path>) -> Result<Vec<(&'static str, &'static str)>> {
+pub fn doctor(
+    save: Option<&Path>,
+    target: Option<&str>,
+) -> Result<Vec<(&'static str, &'static str)>> {
     let started = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let mut results = Vec::new();
     for (provider, cli) in TOOLS {
+        if target.is_some_and(|name| name != provider && name != cli) {
+            continue;
+        }
         let outcome = match run_probe(
             Command::new(cli).arg("--version"),
             Duration::from_secs(5),
@@ -36,6 +42,9 @@ pub fn doctor(save: Option<&Path>) -> Result<Vec<(&'static str, &'static str)>> 
             Probe::Cancelled | Probe::Unknown => "unknown",
         };
         results.push((provider, cli, outcome));
+    }
+    if results.is_empty() {
+        return Err("Expected git, codex, antigravity (agy), opencode, claude or pi".into());
     }
     if let Some(path) = save {
         let mut settings = Settings::open(path)?;

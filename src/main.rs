@@ -34,12 +34,14 @@ fn main() -> Outcome {
         Some("simulate") => simulate(&args[1..]),
         Some("config") => configuration(&args[1..]),
         Some("doctor") => {
-            let save = match &args[1..] {
-                [] => None,
-                [flag] if flag == "--save" => Some(Path::new(SETTINGS)),
-                _ => return Err("doctor [--save]".into()),
+            let (save, target) = match &args[1..] {
+                [] => (None, None),
+                [flag] if flag == "--save" => (Some(Path::new(SETTINGS)), None),
+                [target] => (None, Some(target.as_str())),
+                [flag, target] if flag == "--save" => (Some(Path::new(SETTINGS)), Some(target.as_str())),
+                _ => return Err("doctor [--save] [tool]".into()),
             };
-            for (cli, state) in config::doctor(save)? {
+            for (cli, state) in config::doctor(save, target)? {
                 println!("{cli}  {state}");
             }
             Ok(())

@@ -171,3 +171,11 @@ The preview neither reserves capacity nor checks the worktree. No live agents or
 A disposable PATH fixture checked the agy mapping, failed and absent commands, suppressed output, unchanged balances and read-only refresh without process launches. Tests also covered expiry, future timestamps, disconnect and recovery. Formatting, Clippy, deslop-please and the full check passed with 43 Rust tests and two Node tests.
 
 The 15-minute expiry is a prototype default. Checks use trusted local executables. The fixture did not invoke real provider CLIs or test credentials. Next, show the same cached status in reassessment previews so that an unavailable fallback can be spotted before approval without changing simulated routing.
+
+## Twenty-first checkpoint · CLI checks in routing previews
+
+[Refresh one tool](../README.md#check-local-cli-availability) with **cargo run -- doctor --save codex**. Reassessment and retry previews show each candidate’s cached version check in routing order. The dashboard hides previews during a disconnect. Refreshing one provider leaves all other timestamps and results unchanged.
+
+A disposable PATH fixture verified the Antigravity alias, rejection of unlisted executables and paths, one-time checks without cache writes, and independent updates. A failed version check left the simulated transfer available. Dashboard tests covered missing, failed, unknown, expired and timed-out checks. Formatting, Clippy, deslop-please and the full check passed with 44 Rust tests and two Node tests.
+
+These checks are advisory and do not establish login or quota. No live provider ran. Next, extend local machine visibility with a read-only host resource snapshot that reports unavailable metrics explicitly and avoids persisting samples.

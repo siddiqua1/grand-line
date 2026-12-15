@@ -1097,29 +1097,33 @@ fn reassessment_preview_is_read_only_and_tracks_reserves_and_missing_routes() {
 }
 
 #[cfg(unix)]
+impl Workspace {
+    fn doctor(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_grand-line"))
+            .current_dir(&self.0)
+            .env("PATH", &self.0)
+            .arg("doctor")
+            .args(args)
+            .output()
+            .unwrap()
+    }
+}
+
+#[cfg(unix)]
 #[test]
 fn doctor_cache_is_explicit_sanitized_and_expires_without_rerunning_tools() {
     use std::os::unix::fs::PermissionsExt;
     let ws = Workspace::new("doctor-cache");
     ws.activate_example();
-    let doctor = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_grand-line"))
-            .current_dir(&ws.0)
-            .env("PATH", &ws.0)
-            .arg("doctor")
-            .args(args)
-            .output()
-            .unwrap()
-    };
     for (name, code) in [("git", 0), ("agy", 0), ("codex", 1)] {
         let path = ws.0.join(name);
         fs::write(&path,format!("#!/bin/sh\n[ \"$1\" = --version ] || exit 2\necho private-probe-marker\necho x >> calls\nexit {code}\n")).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
     }
-    assert!(doctor(&[]).status.success());
+    assert!(ws.doctor(&[]).status.success());
     let before = ws.simulate(&["status"]);
     assert_eq!(before["probes"]["codex"]["state"], "unknown");
-    let output = doctor(&["--save"]);
+    let output = ws.doctor(&["--save"]);
     assert!(output.status.success());
     assert!(!String::from_utf8_lossy(&output.stdout).contains("private-probe-marker"));
     let path = ws.0.join("grand-line-settings.sqlite");
@@ -1157,5 +1161,53 @@ fn doctor_cache_is_explicit_sanitized_and_expires_without_rerunning_tools() {
             .lines()
             .count(),
         6
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn targeted_probe_refresh_preserves_other_checks_and_does_not_gate_simulated_routes() {
+    use std::os::unix::fs::PermissionsExt;
+    let ws = Workspace::new("targeted-probe");
+    ws.activate_example();
+    ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
+    ws.simulate(&SAVE);
+    ws.activate_example();
+    for (name, code) in [("agy", 0), ("codex", 1), ("unlisted", 0)] {
+        let file = ws.0.join(name);
+        fs::write(
+            &file,
+            format!(
+                "#!/bin/sh\n[ \"$1\" = --version ] || exit 2\necho {name} >> calls\nexit {code}\n"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(file, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let before = ws.simulate(&["status"]);
+    for target in ["unlisted", "./codex", "--anything"] {
+        assert!(!ws.doctor(&["--save", target]).status.success());
+    }
+    assert!(!ws.0.join("calls").exists());
+    assert!(ws.doctor(&["antigravity"]).status.success());
+    assert_eq!(ws.simulate(&["status"]), before);
+    assert!(ws.doctor(&["--save", "agy"]).status.success());
+    let first = ws.simulate(&["status"]);
+    assert_eq!(first["probes"]["antigravity"]["state"], "passed");
+    assert_eq!(first["probes"]["codex"]["state"], "unknown");
+    assert!(ws.doctor(&["--save", "codex"]).status.success());
+    let report = ws.simulate(&["status"]);
+    assert_eq!(
+        report["probes"]["antigravity"],
+        first["probes"]["antigravity"]
+    );
+    assert_eq!(report["probes"]["codex"]["state"], "failed");
+    assert_eq!(report["pending_handoffs"], before["pending_handoffs"]);
+    assert_eq!(report["balances"], before["balances"]);
+    ws.simulate(&["reassess", "atlas", "index", "base-1", "2"]);
+    assert_eq!(ws.simulate(&RESUME)["decision"]["provider"], "codex");
+    assert_eq!(
+        fs::read_to_string(ws.0.join("calls")).unwrap(),
+        "agy\nagy\ncodex\n"
     );
 }

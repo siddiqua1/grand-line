@@ -117,7 +117,9 @@ Reassessment approves the active routing order for this handoff and lists provid
 
 ### Check local CLI availability
 
-Run **cargo run -- doctor** for a one-time check or **cargo run -- doctor --save** to update the capacity dashboard in this workspace. Use a trusted PATH. Each of Git, Codex, agy (Antigravity), OpenCode, Claude and Pi receives only **--version** with a five-second timeout. The saved batch contains tool identifiers, a start timestamp and outcomes. Grand Line discards command output. Each saved batch replaces the previous one and is shared by scenarios in this workspace.
+Run **cargo run -- doctor** for a one-time check or **cargo run -- doctor --save** to update the capacity dashboard in this workspace. Use a trusted PATH. Each of Git, Codex, agy (Antigravity), OpenCode, Claude and Pi receives only **--version** with a five-second timeout. The saved batch contains tool identifiers, a start timestamp and outcomes. Grand Line discards command output. All scenarios in this workspace share the saved results.
+
+To refresh just one tool, run **cargo run -- doctor --save codex**. Omit **--save** for a one-time check. Accepted names are **git**, **codex**, **antigravity** (or **agy**), **opencode**, **claude** and **pi**. Other tools keep their own results and expiry times. Reassessment and retry previews show the cached check alongside each candidate. An unavailable CLI can still receive a simulated allocation.
 
 The dashboard reads cached results on refresh. It marks missing checks unknown and treats future timestamps or checks at least 15 minutes old as stale. If the report disconnects, the dashboard marks displayed CLI results stale until refresh succeeds. A pass means the command exited successfully. Authentication, account limits and repository permissions remain unchecked. Probe results do not affect simulated routing.
 

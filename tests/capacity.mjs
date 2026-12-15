@@ -23,7 +23,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
         {provider: 'pi', available: 4, shortfall: 16, retry_min: null},
         {provider: 'opencode', available: 9, shortfall: 11, retry_min: 9}]}},
       {project: 'Atlas', unit: 'last', revision: 2, git: true, capacity_block: {requested: 10, routes: []}}],
-    probes: {git: {state: 'stale'}, codex: {state: 'passed', checked_at: 1700000000}},
+    probes: {git: {state: 'stale'}, opencode: {state: 'unavailable'}, codex: {state: 'passed', checked_at: 1700000000}},
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
     recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1,
@@ -70,9 +70,10 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(details[5], /No later provider/)
   assert.doesNotMatch(details[5], /Awaiting resume/)
   const preview = () => fields.pending.children[4].children[2]?.textContent
-  assert.equal(preview(), 'Retry preview (points) · 1–8 → codex / 9 → opencode')
+  assert.equal(preview(), 'Retry preview (points) · 1–8 → codex (CLI version check passed) / 9 → opencode (CLI could not start)')
   const policyPreview = () => fields.pending.children[0].children[2]?.textContent
   assert.match(policyPreview(), /Contract 4 · Policy 2 preview.*implementation after antigravity.*opencode.*100 available.*→ codex.*0 available, 50 reserved/)
+  assert.match(policyPreview(), /opencode.*CLI could not start.*codex.*CLI version check passed/)
   const project = fields.projects.children[0]
   available = false
   await tick()
@@ -89,7 +90,13 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   await tick()
   assert.match(cli(), /CLI unknown/)
   assert.match(preview(), /1–8 → codex/)
-  assert.match(policyPreview(), /Policy 2 preview/)
+  assert.match(policyPreview(), /Policy 2 preview.*codex.*CLI unknown/)
+  for (const [state, label] of [['timeout', 'CLI version check timed out'], ['stale', 'CLI check expired'], ['failed', 'CLI version check failed']]) {
+    report.probes.opencode = {state}
+    await tick()
+    assert.ok(policyPreview().includes(label))
+    assert.ok(preview().includes(label))
+  }
   report.pending_handoffs[0].policy_preview.blocker = 'Source route is absent from the approved policy'
   report.pending_handoffs[0].policy_preview.routes = []
   await tick()

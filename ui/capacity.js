@@ -6,12 +6,15 @@ function node(tag, text, style) {
   return element
 }
 
+function probeStatus(probe) {
+  const labels = {passed: 'version check passed', failed: 'version check failed', unavailable: 'could not start', timeout: 'version check timed out', stale: 'check expired'}
+  return 'CLI ' + (labels[probe?.state] || 'unknown')
+}
+
 function probeLabel(probe, offline) {
   if (offline) return 'CLI status stale · reconnect to refresh'
-  const labels = {passed: 'version check passed', failed: 'version check failed', unavailable: 'could not start', timeout: 'version check timed out', stale: 'check expired'}
-  const status = labels[probe?.state] || 'unknown'
   const time = probe?.checked_at ? ' · ' + new Date(probe.checked_at * 1000).toLocaleString() : ''
-  return 'CLI ' + status + time
+  return probeStatus(probe) + time
 }
 
 function pool([provider, { used, reserved, available }], probe, offline) {
@@ -68,7 +71,7 @@ function drawPending(report, stale = false) {
     if (reasons.length) row.className = 'line warning'
     if (!stale && changed && item.policy_preview) {
       const { policy, role, source, routes, blocker } = item.policy_preview
-      const order = routes.map(r => r.provider + ' (' + r.available + ' available, ' + r.reserved + ' reserved)')
+      const order = routes.map(r => r.provider + ' (' + r.available + ' available, ' + r.reserved + ' reserved, ' + probeStatus(report.probes?.[r.provider]) + ')')
       const contract = item.contract ? 'Contract ' + item.contract + ' · ' : ''
       row.append(node('small', contract + 'Policy ' + policy + ' preview · ' + role + ' after ' + source + ' · ' + (blocker || order.join(' → '))))
     }
@@ -77,7 +80,7 @@ function drawPending(report, stale = false) {
         .filter(route => route.retry_min != null)
         .map(({ provider, retry_min, available }) => {
           const size = retry_min === available ? retry_min : retry_min + '–' + available
-          return size + ' → ' + provider
+          return size + ' → ' + provider + ' (' + probeStatus(report.probes?.[provider]) + ')'
         })
       row.append(node('small', ranges.length ? 'Retry preview (points) · ' + ranges.join(' / ') : 'No capacity available for a retry'))
     }
