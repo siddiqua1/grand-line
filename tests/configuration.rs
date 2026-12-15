@@ -1244,13 +1244,14 @@ fn walkthrough_decisions_survive_restart_and_reject_competing_answers() {
     use grand_line::config::Walkthrough;
     let ws = Workspace::new("walkthrough");
     let path = ws.0.join("walkthrough.sqlite");
+    let mut first = Walkthrough::open(&path).unwrap();
+    let workspace = first.snapshot().unwrap()["workspace"].clone();
     let act = |project: &str, revision: i64, command: Value| {
         serde_json::from_value(serde_json::json!({
-            "project":project,"revision":revision,"command":command
+            "workspace":workspace,"project":project,"revision":revision,"command":command
         }))
         .unwrap()
     };
-    let mut first = Walkthrough::open(&path).unwrap();
     let mut second = Walkthrough::open(&path).unwrap();
     let before = first.snapshot().unwrap();
     assert_eq!(before["projects"].as_array().unwrap().len(), 3);
@@ -1286,9 +1287,10 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
     let ws = Workspace::new("walkthrough-checks");
     let path = ws.0.join("demo.sqlite");
     let mut db = Walkthrough::open(&path).unwrap();
+    let workspace = db.snapshot().unwrap()["workspace"].clone();
     let action = |project: &str, revision: i64, command: Value| {
         serde_json::from_value(
-            json!({ "project": project, "revision": revision, "command": command }),
+            json!({ "workspace":workspace,"project": project, "revision": revision, "command": command }),
         )
         .unwrap()
     };
@@ -1339,9 +1341,12 @@ fn reading_one_project_cannot_hide_later_or_unrelated_work() {
     let ws = Workspace::new("walkthrough-seen");
     let path = ws.0.join("demo.sqlite");
     let mut db = Walkthrough::open(&path).unwrap();
+    let workspace = db.snapshot().unwrap()["workspace"].clone();
     let action = |revision: i64, command: &str| {
-        serde_json::from_value(json!({"project":"Atlas","revision":revision,"command":command}))
-            .unwrap()
+        serde_json::from_value(
+            json!({"workspace":workspace,"project":"Atlas","revision":revision,"command":command}),
+        )
+        .unwrap()
     };
     let seen = db.act(action(1, "seen")).unwrap();
     assert_eq!(seen["projects"][0]["unread"], 0);

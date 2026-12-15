@@ -45,7 +45,7 @@ function phase(project) {
   return project.evidence.passed ? 'Sample checks passed' : 'Check failed'
 }
 function action(label, project, command) {
-  const el = button(label, () => sync({project: project.name, revision: project.revision, command}))
+  const el = button(label, () => sync({workspace: state.workspace, project: project.name, revision: project.revision, command}))
   el.dataset.action = 'true'
   el.disabled = offline || busy
   return el
@@ -186,6 +186,14 @@ function renderHost() {
 }
 let poll
 function showState(next, background, message) {
+  if (state && state.workspace !== next.workspace) {
+    offline = true
+    byId('status').textContent = 'The local workspace or sample criteria changed. Reload to open the current walkthrough.'
+    byId('reload').hidden = false
+    byId('host').textContent = 'Previous workspace'
+    return
+  }
+  byId('reload').hidden = true
   const changed = !state || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
   const recovered = offline
   state = next
@@ -248,6 +256,7 @@ window.addEventListener('hashchange', () => {
   renderReview(selected())
   focusProject()
 })
+byId('reload').onclick = () => location.reload()
 byId('latest').onclick = () => { renderReview(selected()); focusProject() }
 byId('jump').onclick = () => byId('decisions').focus()
 byId('refresh').onclick = () => sync()

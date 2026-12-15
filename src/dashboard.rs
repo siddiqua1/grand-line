@@ -95,6 +95,7 @@ mod tests {
     #[test]
     fn only_same_origin_bounded_demo_actions_change_state() {
         let mut db = Walkthrough::open(Path::new(":memory:")).unwrap();
+        let workspace = db.snapshot().unwrap()["workspace"].clone();
         let server = Server::http("127.0.0.1:0").unwrap();
         let mut post = |host: &str, origin: &str, mime: &str, body: &str| {
             let mut client = TcpStream::connect(server.server_addr().to_ip().unwrap()).unwrap();
@@ -111,7 +112,9 @@ mod tests {
         };
         let origin = format!("http://{HOST}");
         let mime = "application/json";
-        let body = r#"{"project":"Atlas","revision":1,"command":{"choose":0}}"#;
+        let body = &serde_json::json!({"workspace":workspace,"project":"Atlas","revision":1,"command":{"choose":0}}).to_string();
+        let other = &body.replace(workspace.as_str().unwrap(), "other");
+        assert_eq!(post(HOST, &origin, mime, other), 409);
         assert_eq!(post("other.invalid", &origin, mime, body), 403);
         assert_eq!(post(HOST, "null", mime, body), 403);
         assert_eq!(post(HOST, &origin, "text/plain", body), 415);

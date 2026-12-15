@@ -15,6 +15,7 @@ pub struct Walkthrough(rusqlite::Connection);
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Action {
+    workspace: String,
     project: String,
     revision: i64,
     command: Command,
@@ -37,7 +38,11 @@ impl Walkthrough {
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(
-            "CREATE TABLE IF NOT EXISTS demo_project(
+            "CREATE TABLE IF NOT EXISTS demo_workspace(
+               id INTEGER PRIMARY KEY CHECK(id=1), identity TEXT NOT NULL
+             );
+             INSERT OR IGNORE INTO demo_workspace(id,identity) VALUES(1,hex(randomblob(16)));
+             CREATE TABLE IF NOT EXISTS demo_project(
                project TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1,
                paused INTEGER NOT NULL DEFAULT 0, choice INTEGER CHECK(choice IN (0,1))
              );
@@ -97,12 +102,13 @@ impl Walkthrough {
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let Action {
+            workspace,
             project,
             revision,
             command,
         } = action;
-        if !PROJECTS.contains(&project.as_str()) {
-            return Err("Unknown walkthrough project".into());
+        if workspace != workspace_id(&tx)? || !PROJECTS.contains(&project.as_str()) {
+            return Err("Walkthrough workspace or project changed".into());
         }
         let (paused, choice): (bool, Option<u8>) = tx.query_row(
             "SELECT paused,choice FROM demo_project WHERE project=?1 AND revision=?2",
@@ -155,6 +161,15 @@ impl Walkthrough {
     }
 }
 
+fn workspace_id(tx: &Transaction<'_>) -> Result<String> {
+    let id: String = tx.query_row(
+        "SELECT identity FROM demo_workspace WHERE id=1",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(format!("{id}-{}", checks::CONTRACT))
+}
+
 fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
     let capacity = Settings::report(tx, SCENARIO, None)?;
     let projects = tx
@@ -198,5 +213,7 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
             "revision":row.get::<_,i64>(2)?,"event":row.get::<_,String>(3)?,
             "choice":row.get::<_,Option<u8>>(4)?,"observed_at":row.get::<_,i64>(5)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(json!({"projects":projects,"activity":activity,"capacity":capacity}))
+    Ok(
+        json!({"workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
+    )
 }

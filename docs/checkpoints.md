@@ -251,3 +251,11 @@ Visible tabs request the local snapshot every five seconds. A newer revision upd
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** passed repeatedly in headless Chromium with controlled time, two tabs, a delayed response, simulated visibility changes and a real server restart. The test observed unchanged SQLite bytes and modification time across 25 state requests. That observation covers the demo database file only.
 
 A fresh demo directory can reuse revision numbers. Next, scope browser submissions to the workspace that supplied their revision.
+
+## Thirty-first checkpoint · Separate demo workspaces
+
+Each new demo database generates a persistent random identifier. The server checks the identifier and sample contract version alongside the project revision in the write transaction. A tab connected to another workspace keeps its previous view read-only and offers **Reload walkthrough**.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** switched the server between two directories with Atlas at revision one. A submission from the original tab left the second database untouched. Background refresh detected the return to the original workspace. Restarting in the same directory preserved decisions.
+
+The identifier protects against accidental cross-workspace writes. A database copy inherits the identifier. The demo remains loopback-only. Next, make a fresh walkthrough easier to launch without replacing a saved run.

@@ -12,8 +12,8 @@ const origin = 'http://127.0.0.1:4783'
 test('walkthrough keeps the winning answer across a stale tab and server restart', {timeout: 30000}, async t => {
   const cwd = mkdtempSync(resolve('target/walkthrough-'))
   let child
-  async function start() {
-    child = spawn(resolve('target/debug/grand-line'), ['walkthrough'], { cwd })
+  async function start(directory = cwd) {
+    child = spawn(resolve('target/debug/grand-line'), ['walkthrough'], { cwd: directory })
     const [line] = await once(child.stdout, 'data', {signal: AbortSignal.timeout(3000)})
     assert.match(String(line), /Grand Line walkthrough/)
   }
@@ -35,14 +35,31 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   const errors = []
   const page = await browser.newPage()
   const stale = await browser.newPage()
-  await stale.clock.install({time: new Date('2026-01-01T00:00:00Z')})
-  await stale.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
   for (const tab of [page, stale]) {
+    await tab.clock.install({time: new Date('2026-01-01T00:00:00Z')})
+    await tab.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
     tab.on('pageerror', error => errors.push(error.message))
     tab.setDefaultTimeout(3000)
     await tab.goto(origin)
     await tab.getByText('3 awaiting', {exact:false}).waitFor()
   }
+  const separate = mkdtempSync(resolve(cwd, 'second-'))
+  await stop()
+  await start(separate)
+  await stale.getByRole('button', {name: /Prefix index/}).click()
+  await stale.getByText(/workspace or sample criteria changed/).waitFor()
+  assert.ok(await stale.getByText('Pause', {exact:true}).isDisabled())
+  const untouched = await (await fetch(origin + '/api/state')).json()
+  assert.equal(untouched.projects[0].revision, 1)
+  assert.equal(untouched.projects[0].choice, null)
+  await stale.getByText('Reload walkthrough').click()
+  await stale.getByText(/3 awaiting/).waitFor()
+  await stop()
+  await start()
+  await stale.clock.fastForward(5000)
+  await stale.getByText(/workspace or sample criteria changed/).waitFor()
+  await stale.getByText('Reload walkthrough').click()
+  await stale.getByText(/3 awaiting/).waitFor()
   await page.getByText('Mark as read').click()
   await page.getByText('Read through r1').waitFor()
   assert.equal(await page.locator('#inbox li').count(), 3)
