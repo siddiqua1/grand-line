@@ -405,3 +405,11 @@ The initial events use actual setup timestamps, so they can share the same secon
 A two-browser test first reproduced missing revision feedback inside the dialog. The reader now keeps r2 open through a second review at r3 and r4, disconnect, restart and workspace replacement. Tests cover interrupted initial and subsequent page reads. At 320 × 256 the original event viewport was three pixels tall. The same sample now uses a 298-pixel list inside the scrolling dialog. Evidence and controls were reachable at 320 × 256 and 568 × 320. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (seven Chromium cases and recovery) passed.
 
 The revision notice relies on the visible tab's five-second refresh. Older evidence uses the active sample contract and can be unavailable after a contract change. Next, verify recovery when an unconfirmed action has left the recent activity window.
+
+## Fiftieth checkpoint · Lost replies after a busy interval
+
+A reconnect checks the revision immediately after an unconfirmed action. If that event has left recent activity, a read of the project's history retrieves it. The browser checks the workspace and revision before reporting a match or a different outcome. The result stays in the open page. A failed lookup can be retried with **Refresh**. Automatic polling does not repeat a failed lookup or replay a command.
+
+A Chromium test dropped the response to Atlas r2, replaced that choice at r4 and added 32 unrelated events. The old dashboard could not compare the original request. The updated page reported the exact r2 match with one history read, while displaying the passing choice at r4 after refresh. A second case rejected history from a different workspace, then found the competing action on explicit refresh. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (eight Chromium cases and recovery) passed.
+
+Matching outcomes cannot identify which tab submitted an identical command. Closing or reloading the page loses the pending comparison. Next, test recovery across a page reload without storing project contents or replaying actions.

@@ -270,6 +270,13 @@ function updateHistoryNotice() {
   const notice = byId('history-notice')
   if (notice.textContent !== message) notice.textContent = message
 }
+async function historyPage(workspace, name, through, signal) {
+  const reply = await fetch('/api/history/' + name + '/' + through, {signal})
+  if (!reply.ok) throw Error()
+  const data = await reply.json()
+  if (data.workspace !== workspace || data.events[0]?.revision !== through) throw Error()
+  return data.events
+}
 function openHistory(project) {
   const dialog = byId('history')
   const controller = new AbortController()
@@ -295,14 +302,11 @@ function openHistory(project) {
     status.textContent = 'Loading changes…'
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
-      const reply = await fetch('/api/history/' + project.name + '/' + pages[index], {signal})
-      if (!reply.ok) throw Error()
-      const data = await reply.json()
+      const rows = await historyPage(workspace, project.name, pages[index], signal)
       if (controller.signal.aborted) return
-      if (data.workspace !== workspace) throw Error()
       page = index
-      const last = data.events.at(-1).revision
-      events.replaceChildren(...data.events.map(event => historyRow(project, event)))
+      const last = rows.at(-1).revision
+      events.replaceChildren(...rows.map(event => historyRow(project, event)))
       events.scrollTop = 0
       if (document.activeElement === document.body) events.focus({preventScroll:true})
       status.textContent = 'Showing r' + pages[page] + ' through r' + last
@@ -386,6 +390,24 @@ function renderReview(project) {
   updateControls()
 }
 const unresolved = new Map()
+async function recoverEvent(submission, background) {
+  const {workspace, project, revision, command} = submission
+  if (command.start_view || command === 'seen' || submission.event || submission.checking) return
+  if (state.projects.find(p => p.name === project).revision <= revision) return
+  const through = revision + 1
+  submission.event = state.activity.find(row => row.project === project && row.revision === through)
+  if (submission.event || (background && submission.failed)) return
+  submission.checking = true
+  try {
+    const rows = await historyPage(workspace, project, through, AbortSignal.timeout(5000))
+    submission.event = rows[0]
+  } catch {
+    submission.failed = true
+  } finally {
+    submission.checking = false
+    if (submission === unresolved.get(project)) updateControls()
+  }
+}
 function recoveryMessage(project, submission) {
   const {command, revision} = submission
   if (command.start_view) {
@@ -398,8 +420,9 @@ function recoveryMessage(project, submission) {
     return read ? 'The reading position covers r' + revision + '.' : 'The reading position still precedes r' + revision + '.'
   }
   if (project.revision === revision) return 'No change recorded since r' + revision + '.'
-  const event = state.activity.find(row => row.project === project.name && row.revision === revision + 1)
-  if (!event) return 'Check History for r' + (revision + 1) + '.'
+  const event = submission.event
+  if (submission.checking) return 'Checking history for r' + (revision + 1) + '…'
+  if (!event) return 'Could not verify r' + (revision + 1) + '. Refresh to check history again.'
   const label = eventLabel(project.name, event.event, event.choice)
   const expected = typeof command === 'object'
     ? event.event === 'chosen' && command.choose === event.choice
@@ -501,6 +524,7 @@ function showState(next, background, message) {
   state = next
   byId('storage').textContent = next.temporary ? 'Temporary · discarded on server exit' : next.catch_up ? 'Catch-up · saved separately' : 'Saved on this machine'
   offline = false
+  for (const submission of unresolved.values()) recoverEvent(submission, background)
   renderHost()
   if (changed || !background) renderFleet()
   if (!review || !background) renderReview(selected())

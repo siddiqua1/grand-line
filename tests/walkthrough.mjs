@@ -687,3 +687,66 @@ test('history keeps earlier evidence visible when a second review changes the an
   await dialog.getByText(/Workspace changed/).waitFor()
   assert.equal(await dialog.locator('li').count(), 4)
 })
+
+test('lost reply checks the exact old revision once without resubmission', {timeout:20000}, async t => {
+  const {start} = walkthroughServer(t, 'debug')
+  const {origin} = await start()
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(3000)
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await page.goto(origin)
+  const urls = []
+  page.on('request', req => {
+    if (req.method() === 'POST' || req.url().includes('/api/history/')) urls.push(req.url())
+  })
+  await page.route('**/api/action', async route => {
+    assert.equal((await route.fetch()).status(), 200)
+    await route.abort()
+  }, {times:1})
+  await page.getByRole('button', {name:/Prefix index/}).click()
+  await page.getByText(/Save unconfirmed/).waitFor()
+  const {workspace} = await (await fetch(origin + '/api/state')).json()
+  async function update(project, revision, command) {
+    const response = await fetch(origin + '/api/action', {
+      method:'POST', headers:{Origin:origin, 'Content-Type':'application/json'},
+      body:JSON.stringify({workspace,project,revision,command})
+    })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  await update('Atlas', 2, 'reopen')
+  await update('Atlas', 3, {choose:1})
+  for (let r = 1; r <= 32; r++) await update('Relay', r, r % 2 ? 'pause' : 'resume')
+  await page.clock.fastForward(5000)
+  await page.locator('#reason').getByText(/Atlas changed to r4/).waitFor()
+  await page.locator('#reason').getByText(/Prefix index selected.*r2.*matches your request/).waitFor()
+  await page.clock.fastForward(5000)
+  await page.getByRole('button', {name:'Refresh'}).click()
+  await page.getByText('Atlas · r4').waitFor()
+  await page.getByText('2 of 2 checks passed').waitFor()
+  assert.match(await page.locator('#reason').innerText(), /Prefix index selected.*r2/)
+  assert.deepEqual(urls, [origin + '/api/action', origin + '/api/history/Atlas/2'])
+  await page.getByRole('button', {name:'Dismiss'}).click()
+  await page.route('**/api/action', route => route.abort(), {times:1})
+  await page.getByRole('button', {name:'Pause'}).click()
+  await page.getByText(/Save unconfirmed/).waitFor()
+  await update('Atlas', 4, 'reopen')
+  await page.route('**/api/state', async route => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.activity = []
+    await route.fulfill({response, json})
+  })
+  await page.route('**/api/history/Atlas/5', route => route.fulfill({
+    json:{workspace:'different',events:[{revision:5,event:'paused'}]}
+  }), {times:1})
+  await page.clock.fastForward(5000)
+  await page.getByText(/Could not verify r5/).waitFor()
+  await page.clock.fastForward(5000)
+  await page.getByRole('button', {name:'Refresh'}).click()
+  await page.getByText(/decision reopened.*r5.*different action/).waitFor()
+  assert.deepEqual(urls.slice(2), [origin + '/api/action', origin + '/api/history/Atlas/5', origin + '/api/history/Atlas/5'])
+})
