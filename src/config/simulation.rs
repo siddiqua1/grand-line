@@ -183,7 +183,9 @@ fn policy(tx: &Transaction<'_>) -> Result<(i64, Config)> {
 }
 
 mod handoff;
+mod walkthrough;
 pub use handoff::{Base, Handoff};
+pub use walkthrough::{Action, Walkthrough};
 
 impl Settings {
     /// Serialize claims and policy changes across CLI processes.
@@ -196,12 +198,18 @@ impl Settings {
         };
         let tx = self.0.transaction_with_behavior(mode)?;
 
-        let (revision, config) = policy(&tx)?;
-        let mut balances = balances(&tx, scenario, &config)?;
-        let probes = super::doctor::cached(&tx)?;
+        let report = Self::report(&tx, scenario, request)?;
+        tx.commit()?;
+        Ok(report)
+    }
+
+    fn report(tx: &Transaction<'_>, scenario: &str, request: Option<Claim<'_>>) -> Result<Value> {
+        let (revision, config) = policy(tx)?;
+        let mut balances = balances(tx, scenario, &config)?;
+        let probes = super::doctor::cached(tx)?;
         let decision = match request {
             Some(claim) => {
-                Some(claim.apply(&tx, scenario, &config, revision, &mut balances, None)?)
+                Some(claim.apply(tx, scenario, &config, revision, &mut balances, None)?)
             }
             None => None,
         };
@@ -318,7 +326,6 @@ impl Settings {
                 }))
             })?
             .collect::<Result<Vec<_>>>()?;
-        tx.commit()?;
         Ok(
             json!({"simulation":scenario,"probes":probes,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent,"pending_handoffs":pending}),
         )

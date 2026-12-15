@@ -1238,3 +1238,43 @@ fn host_snapshot_is_aggregate_only_and_leaves_workspace_empty() {
     assert!(fields["cpu_percent"].as_u64().is_none_or(|cpu| cpu <= 100));
     assert!(fs::read_dir(&ws.0).unwrap().next().is_none());
 }
+
+#[test]
+fn walkthrough_decisions_survive_restart_and_reject_competing_answers() {
+    use grand_line::config::Walkthrough;
+    let ws = Workspace::new("walkthrough");
+    let path = ws.0.join("walkthrough.sqlite");
+    let act = |project: &str, revision: i64, command: Value| {
+        serde_json::from_value(serde_json::json!({
+            "project":project,"revision":revision,"command":command
+        }))
+        .unwrap()
+    };
+    let mut first = Walkthrough::open(&path).unwrap();
+    let mut second = Walkthrough::open(&path).unwrap();
+    let before = first.snapshot().unwrap();
+    assert_eq!(before["projects"].as_array().unwrap().len(), 3);
+    assert_eq!(before["capacity"]["balances"]["antigravity"]["used"], 85);
+    assert_eq!(before["capacity"]["balances"]["codex"]["used"], 15);
+    assert_eq!(before["capacity"]["recent"][0]["fallback"], true);
+    let choose = |i| serde_json::json!({"choose":i});
+    assert!(first.act(act("Atlas", 1, choose(2))).is_err());
+    let decided = first.act(act("Atlas", 1, choose(0))).unwrap();
+    assert_eq!(decided["projects"][0]["choice"], 0);
+    assert!(second.act(act("Atlas", 1, choose(1))).is_err());
+    assert_eq!(second.snapshot().unwrap(), decided);
+    second.act(act("Relay", 1, "pause".into())).unwrap();
+    assert!(first.act(act("Relay", 2, choose(1))).is_err());
+    first.act(act("Relay", 2, "resume".into())).unwrap();
+    let final_state = first.act(act("Relay", 3, choose(1))).unwrap();
+    assert_eq!(final_state["activity"].as_array().unwrap().len(), 7);
+    drop(first);
+    drop(second);
+    let mut reopened = Walkthrough::open(&path).unwrap();
+    assert_eq!(reopened.snapshot().unwrap(), final_state);
+    let revised = reopened.act(act("Atlas", 2, "reopen".into())).unwrap();
+    assert!(revised["projects"][0]["choice"].is_null());
+    assert_eq!(revised["capacity"], before["capacity"]);
+    assert_eq!(revised["projects"][1]["choice"], 1);
+    assert!(!ws.0.join("grand-line-settings.sqlite").exists());
+}

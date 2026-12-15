@@ -211,3 +211,11 @@ Formatting, Clippy, deslop-please and the full check passed with 52 Rust tests a
 Ten repeated runs each checked 61 reports from a read-only connection while a separate writer attempted 30 transfers. Twenty succeeded and ten stayed blocked at the reserve. The tests checked provider balances, project totals, recent claims, pending units and shortfalls together. Formatting, Clippy, deslop-please and the full check passed with 53 Rust tests and two Node tests.
 
 This exercises a single SQLite workspace and simulated transfers. The filter was tested with a local DOM fixture. No agent or provider ran. Next, add a read-only project focus across pending work, usage and recent allocations while keeping shared provider balances visible.
+
+## Twenty-sixth checkpoint · Persistent walkthrough state
+
+A separate SQLite walkthrough now seeds three fictional projects through the Rust capacity allocator. Each project has its own revision, pause state and decision history. A decision and its activity record commit together. The report reads project state and capacity in one transaction.
+
+The two-connection test rejected conflicting answers and invalid choices, preserved independent decisions across restart and reopened a decision without repeating the original allocations. Formatting, Clippy, deslop-please and the full check passed with 54 Rust tests and two Node tests.
+
+This checkpoint adds the backend only. No harness or provider ran. Next, connect the interactive workspace to these actions and surface progress and evidence in the board and graph.
