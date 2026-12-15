@@ -102,3 +102,109 @@ fn invalid_input_never_enters_saved_settings_or_diagnostics() {
     assert!(!String::from_utf8_lossy(&output.stderr).contains("forbidden-marker"));
     assert_eq!(workspace.config(&["status"]), before);
 }
+
+impl Workspace {
+    fn simulate(&self, args: &[&str]) -> Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_grand-line"))
+            .current_dir(&self.0)
+            .args(["simulate", "trial"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
+    fn activate_example(&self) {
+        let ticket = self.stage("fleet");
+        self.config(&["activate", &ticket]);
+    }
+}
+
+#[test]
+fn explicit_fallback_respects_shared_reserves_and_replay() {
+    let workspace = Workspace::new("fallback");
+    workspace.activate_example();
+    let first = workspace.simulate(&["claim", "atlas", "one", "implementation", "90"]);
+    assert_eq!(first["decision"]["provider"], "antigravity");
+    let request = ["claim", "relay", "one", "implementation", "80"];
+    let second = workspace.simulate(&request);
+    assert_eq!(second["decision"]["provider"], "codex");
+    assert_eq!(second["decision"]["fallback"], true);
+    assert_eq!(second["decision"]["skipped"][0]["available"], 0);
+    assert_eq!(second["balances"]["codex"]["reserved"], 20);
+    let replay = workspace.simulate(&request);
+    assert_eq!(replay["decision"]["state"], "replay");
+    assert_eq!(replay["balances"], second["balances"]);
+    let blocked = workspace.simulate(&["claim", "relay", "two", "review", "1"]);
+    assert_eq!(blocked["decision"]["state"], "blocked");
+    assert_eq!(
+        blocked["projects"],
+        serde_json::json!({"atlas":{"antigravity":90},"relay":{"codex":80}})
+    );
+}
+
+#[test]
+fn concurrent_claims_cannot_spend_a_reserved_point() {
+    let workspace = Workspace::new("race");
+    workspace.activate_example();
+    let workers: Vec<_> = (0..8)
+        .map(|i| {
+            Command::new(env!("CARGO_BIN_EXE_grand-line"))
+                .current_dir(&workspace.0)
+                .args([
+                    "simulate",
+                    "trial",
+                    "claim",
+                    &format!("project-{i}"),
+                    "unit",
+                    "review",
+                    "20",
+                ])
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let mut winners = 0;
+    for worker in workers {
+        let output = worker.wait_with_output().unwrap();
+        assert!(output.status.success());
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        match report["decision"]["state"].as_str() {
+            Some("claimed") => winners += 1,
+            Some("blocked") => {}
+            _ => panic!("Unexpected decision"),
+        }
+    }
+    assert_eq!(winners, 4);
+    let final_state = workspace.simulate(&["status"]);
+    assert_eq!(final_state["balances"]["codex"]["used"], 80);
+    assert_eq!(final_state["balances"]["antigravity"]["used"], 0);
+}
+
+#[test]
+fn activation_changes_future_capacity_without_repricing_old_claims() {
+    let workspace = Workspace::new("policy");
+    workspace.activate_example();
+    let original = ["claim", "atlas", "one", "review", "60"];
+    workspace.simulate(&original);
+    let settings = include_str!("../grand-line.toml").replace("codex = 20", "codex = 70");
+    fs::write(workspace.0.join("raised.toml"), settings).unwrap();
+    let stage = workspace.config(&["stage", "raised.toml"]);
+    assert_eq!(
+        workspace.simulate(&["status"])["balances"]["codex"]["available"],
+        20
+    );
+    workspace.config(&["activate", stage["ticket"].as_str().unwrap()]);
+    assert_eq!(workspace.simulate(&original)["decision"]["revision"], 1);
+    let next = ["claim", "atlas", "two", "review", "20"];
+    assert_eq!(workspace.simulate(&next)["decision"]["state"], "blocked");
+    workspace.config(&["rollback", "2"]);
+    let result = workspace.simulate(&next);
+    assert_eq!(result["decision"]["revision"], 3);
+    assert_eq!(result["balances"]["codex"]["used"], 80);
+}

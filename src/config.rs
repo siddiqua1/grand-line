@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io::Read, process::Command};
 
+mod simulation;
 mod store;
+pub use simulation::Claim;
 pub use store::Settings;
 
 const LIMIT: usize = 65536;
@@ -11,6 +13,8 @@ const LIMIT: usize = 65536;
 struct Config {
     layout: Layout,
     profiles: BTreeMap<Role, Provider>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    fallbacks: BTreeMap<Role, Vec<Provider>>,
     provider_reserves: BTreeMap<Provider, u8>,
 }
 
@@ -43,6 +47,18 @@ enum Provider {
     Pi,
 }
 
+impl Provider {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Codex => "codex",
+            Self::Antigravity => "antigravity",
+            Self::Opencode => "opencode",
+            Self::Claude => "claude",
+            Self::Pi => "pi",
+        }
+    }
+}
+
 /// Return only validated settings. Parser diagnostics can contain sensitive input.
 pub fn preview(source: &str) -> Result<String, String> {
     let bytes = if let Some(pin) = source.strip_prefix("github:") {
@@ -69,7 +85,7 @@ fn validate(bytes: &[u8]) -> Result<String, String> {
     render(&config)
 }
 
-fn render(config: &Config) -> Result<String, String> {
+fn validate_settings(config: &Config) -> Result<(), String> {
     if config.profiles.is_empty() {
         return Err("expected at least one profile".into());
     }
@@ -80,6 +96,22 @@ fn render(config: &Config) -> Result<String, String> {
     {
         return Err("provider reserves must be percentages from 0 to 100".into());
     }
+    for (role, routes) in &config.fallbacks {
+        let primary = config
+            .profiles
+            .get(role)
+            .ok_or("fallback requires a primary profile")?;
+        for (i, route) in routes.iter().enumerate() {
+            if route == primary || routes[..i].contains(route) {
+                return Err("duplicate provider in routing order".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn render(config: &Config) -> Result<String, String> {
+    validate_settings(config)?;
     serde_json::to_string_pretty(config).map_err(|_| "cannot render preview".into())
 }
 
@@ -163,6 +195,9 @@ mod tests {
             example.replace("codex", "secret"),
             example.replace("20", "101"),
             example.replace("20", "-1"),
+            example.replace(r#"["codex"]"#, r#"["antigravity"]"#),
+            example.replace(r#"["codex"]"#, r#"["codex", "codex"]"#),
+            example.replace("implementation = [", "coordinator = ["),
         ] {
             assert!(!validate(input.as_bytes()).unwrap_err().contains("secret"));
         }

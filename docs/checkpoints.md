@@ -59,3 +59,11 @@ Try [configuration onboarding](../README.md#configure-from-github). Stage a loca
 Three CLI tests covered source removal, invalid input, stale tickets, replay, stale revisions and rollback. Five loopback starts verified the embedded settings before activation, after changing the source and activating the reviewed snapshot, with a temporary override, after removing that override and after rollback. No live provider was contacted. The local configuration path was exercised in this pass. The previously tested pinned fetch uses the same validator.
 
 The UI still uses simulated provider balances. Profile mappings are stored but do not dispatch agents. Next, apply the configured reserves to a shared synthetic capacity ledger and test concurrent claims, role routing and fallback without live spending.
+
+## Seventh checkpoint · shared provider reservations
+
+[Try the shared subscription scenario](../README.md#simulate-a-shared-subscription) after activating the current local example. Inspect the fallback reason, reserve, per-project usage and original policy revision on replay. The simulator serializes claims with settings changes in the same local database. Only explicitly configured role fallbacks are eligible.
+
+Eight competing CLI processes requested 20 Codex points each. Four received claims, four were blocked and the 20-point reserve remained intact. Other tests covered a full primary pool, explicit fallback, replay without double charging, increased reserves and rollback without resetting spend. The full gate passed 22 Rust tests and one Node test.
+
+Capacity is synthetic, with one fixed window per scenario and provider. This exercise is separate from the Git probe and the fictional UI. No live dispatch or metered spending occurred. Next, expose the simulator report in a read-only local view with clear separation from provider-reported windows and add a mid-task handoff fixture.

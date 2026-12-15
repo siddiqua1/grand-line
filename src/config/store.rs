@@ -6,7 +6,7 @@ use std::{error::Error, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
-pub struct Settings(Connection);
+pub struct Settings(pub(super) Connection);
 
 // Only canonical enum names and numbers may cross into the embedded dashboard.
 fn checked(raw: Option<String>) -> Result<Value> {

@@ -35,7 +35,22 @@ To undo the last activation, inspect **config status**, then run **cargo run -- 
 
 The current directory holds one active snapshot, one pending preview and one undo slot in **grand-line-settings.sqlite**. The original file and source address are never stored. **config SOURCE** still previews without saving. **serve SOURCE** uses a temporary override for one server run. Opening the HTML directly uses built-in defaults.
 
-The UI applies the initial layout (focus opens Focus, review opens Inbox, others open Fleet) and Codex reserve. Role mappings are preview-only. Source data never runs as code. The server binds to loopback. Keep it private.
+The UI applies the initial layout (focus opens Focus, review opens Inbox, others open Fleet) and Codex reserve. The CLI simulator uses role mappings and reserves. The dashboard still has separate fictional balances. Source data never runs as code. The server binds to loopback. Keep it private.
+
+## Simulate a shared subscription
+
+Activate the local example above first. The older pinned example omits the optional fallback list. Each scenario gives every configured provider 100 synthetic points shared across projects. Reserves protect a percentage of that total. An omitted reserve defaults to zero. No harness starts and no account is contacted.
+
+```sh
+cargo run -- simulate morning claim atlas index implementation 90
+cargo run -- simulate morning claim relay sync implementation 80
+cargo run -- simulate morning claim atlas audit review 1
+cargo run -- simulate morning status
+```
+
+The first claim uses the available Antigravity capacity. The second follows the implementation fallback to Codex. The last claim is blocked because only the 20-point Codex reserve remains. Check **decision.skipped** for the available and protected amounts. **projects** reports consumption by project and provider.
+
+Claims persist in the workspace settings database. Repeating the same scenario, project and unit returns the original route and policy revision without spending again. Changing its role or cost is rejected. Blocked units remain eligible for retry. Changing policy does not replenish spent points. Use a different scenario name for a fresh window.
 
 ## Try the Rust experiments
 

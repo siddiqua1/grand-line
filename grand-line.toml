@@ -5,6 +5,9 @@ architect = "codex"
 implementation = "antigravity"
 review = "codex"
 
+[fallbacks]
+implementation = ["codex"]
+
 # Percentage of each provider's capacity held in reserve.
 [provider_reserves]
 codex = 20

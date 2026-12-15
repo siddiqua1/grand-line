@@ -31,6 +31,7 @@ fn main() -> Outcome {
             println!("{}", grand_line::usage::codex()?);
             Ok(())
         }
+        Some("simulate") => simulate(&args[1..]),
         Some("config") => configuration(&args[1..]),
         Some("doctor") => {
             for cli in ["git", "codex", "agy", "opencode", "claude", "pi"] {
@@ -44,10 +45,33 @@ fn main() -> Outcome {
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
         _ => Err(
-            "usage: grand-line checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
+            "usage: grand-line simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
                 .into(),
         ),
     }
+}
+
+fn simulate(args: &[String]) -> Outcome {
+    let mut db = config::Settings::open(Path::new(SETTINGS))?;
+    let report = match args {
+        [scenario, cmd] if cmd == "status" => db.simulate(scenario, None)?,
+        [scenario, cmd, project, unit, role, cost] if cmd == "claim" => db.simulate(
+            scenario,
+            Some(config::Claim {
+                project,
+                unit,
+                role,
+                points: cost.parse()?,
+            }),
+        )?,
+        _ => {
+            return Err(
+                "simulate <scenario> status | claim <project> <unit> <role> <points>".into(),
+            );
+        }
+    };
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
 }
 
 fn configuration(args: &[String]) -> Outcome {
