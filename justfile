@@ -10,6 +10,7 @@ check:
     node --check tests/walkthrough.mjs
     node --check tests/walkthrough-server.mjs
     node --check tests/recovery.mjs
+    node --check tests/reconnect.mjs
     node --check tests/bench-walkthrough.mjs
     node --check tests/bench-browser.mjs
     node --check tests/soak-browser.mjs
@@ -57,3 +58,7 @@ bench-history:
 soak-browser minutes="10":
     cargo build --release --locked --target-dir target
     GRAND_LINE_SOAK_MINUTES={{quote(minutes)}} node --test tests/soak-browser.mjs
+
+reconnect-browser minutes="1":
+    cargo build --release --locked --target-dir target
+    GRAND_LINE_OUTAGE_MINUTES={{quote(minutes)}} node --test tests/reconnect.mjs

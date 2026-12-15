@@ -1,6 +1,21 @@
-# Return briefing · first build
+# Grand Line testing handoff
 
-## Try these in two minutes
+Start with **just catch-up** on the prototype branch. Open the address printed by the server. Use [the two-minute exercise and answer key](../README.md#try-a-two-minute-catch-up) for the first pass. The three projects and their resource allocations are fictional. The local checker, SQLite saves and Linux machine measurements are real. No provider runs.
+
+## What to check on return
+
+- **Before opening a project**, can you distinguish a failed check from activity with no new result? Note what led you to the first decision.
+- **While reviewing**, switch between Board and Log Pose. Does the blocked node explain which requirement needs attention? Open History and filter to decisions to compare the first attempt with the correction.
+- **After restarting**, does the result still match your choice? If you saved a start view, open the root address in a new tab without a project fragment.
+- **Optional second window**, leave an old result open while changing it elsewhere. Check that the first window explains what changed and keeps the earlier evidence visible until you select Review latest.
+
+The walkthrough uses a single loopback server. Cross-window checks on one computer do not establish Android support or multi-machine synchronization. The main feedback to collect is how long triage took, which evidence was hard to find and what you expected to happen next.
+
+The entries below are a chronological build log. The earliest experiments have different commands and sample data.
+
+## First build
+
+### Initial prototype exercise
 
 1. **Fleet** — Find the project with a six-second heartbeat and no new evidence for 48 minutes. Open the proof behind a progress bullet. Is the stall obvious?
 2. **Focus** — Compare Board and Graph for Atlas, inspect an agent, then ask the coordinator about progress. Which view makes the next dependency clearer?
@@ -8,7 +23,7 @@
 4. **Capacity** — Change the reserve in Usage. Decide whether creative capacity should be a named reservation or a simple percentage.
 5. **Onboarding** — Try the pinned configuration in the [README](../README.md). Should initial setup offer a branch picker that resolves to an immutable revision?
 
-## Evidence so far
+### Initial evidence
 
 - All 21 independent design reviews returned. [Findings and release conditions](review.md) explain the single-authority first milestone.
 - The UI worker exercised simulated interactions in Chromium at 320, 390, 768, 1024 and 1440 pixels before configuration wiring. Physical Android and human triage timing remain untested.
@@ -501,3 +516,9 @@ Formatting, Clippy, deslop-please, **just check** (65 Rust and two Node tests) a
 Three consecutive background failures slow the visible tab’s automatic reads from five seconds to about 30 seconds. Manual checks, returning to a visible tab and a browser online event while disconnected can retry immediately. A successful reconnect restores normal polling and leaves earlier evidence in place until the reviewer advances. Actions remain disabled for a stale revision.
 
 The simulated clock and HTTP failures test held Relay’s blocked result while a second client passed both checks. The first client made no reads in the next 25 seconds after the third failure, checked at 30 seconds, then reconnected manually. A second outage verified recovery on the browser online event. Five targeted repeats and the full checks passed, including formatting, Clippy, deslop-please, **just check** (65 Rust and two Node tests) and **just walkthrough-test** (21 Chromium and two recovery tests). Next, validate returning after a real server interruption in an isolated release run.
+
+## Sixty-third checkpoint · Real server interruption
+
+**just reconnect-browser** runs the release binary on an isolated port with disposable catch-up data. A phone-sized tab reopens Relay, then the test kills the server after commit and drops the response. The tab made four state reads over a minute of downtime, sent only one action, and kept controls disabled. The file contents and modification time remained unchanged during the outage.
+
+A second client found r3 and selected a passing option at r4 after restart. The original tab recognized its saved r3 action, retained the r2 failure until **Review latest**, then displayed the passing checks. A second forced restart recovered r4 without a pending action. Formatting, Clippy, deslop-please, **just check** (65 Rust and two Node tests) and **just walkthrough-test** (21 Chromium and two recovery tests) passed. An extended run will check whether the behavior holds after a longer absence.

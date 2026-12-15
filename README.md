@@ -46,6 +46,8 @@ Open **Local host** for machine capacity and Grand Line process memory and write
 
 **just walkthrough-test** runs the browser and crash recovery tests in disposable directories. It requires Node with built-in `node:sqlite`, Playwright and its Chromium browser. Use **just bench-browser** to measure warm navigation at 390 and 1280 pixels followed by one minute of visible idle polling. It reports response body bytes, DOM updates and available server process counters. Tests and benchmarks use their own loopback ports and leave the saved run alone.
 
+**just reconnect-browser** stops a disposable server after it commits a decision and drops the response. The tab stays open through a one-minute outage. A second client changes the decision after restart. The test checks that the first tab reconciles the saved revision without resending it. An optional duration accepts 1 to 120 minutes.
+
 **just soak-browser** keeps a desktop review open for ten minutes while a phone-sized tab alternates between hidden and visible. It changes Atlas twice per minute, checks that both tabs keep their place in Relay, then restarts the server to verify saved progress. Pass a duration from 1 to 60 minutes with **just soak-browser 1** for a quick run or **just soak-browser 60** for an hour. Each minute reports server counters, SQLite file size and Chromium heap and DOM counts after forced garbage collection. Visibility changes are simulated. The heap figures exclude the rest of the browser process.
 
 ### Run the compiled binary
