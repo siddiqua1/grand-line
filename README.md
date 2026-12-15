@@ -115,6 +115,12 @@ For the label exercise, use **cargo run -- simulate switch reassess atlas index 
 
 Reassessment approves the active routing order for this handoff and lists providers after the source. It requires the source and at least one later provider. It spends no points. The original allocation keeps its policy and cost. Git reassessment and resume both inspect the pinned evidence. A further policy or contract change requires fresh approval. Run **cargo test --locked --test configuration reassessment** for isolated examples.
 
+### Inspect local host resources
+
+Run **cargo run -- host** for a one-time JSON snapshot. On Linux the capacity dashboard also reads aggregate CPU utilization, available RAM and space available to the current user on the working directory’s filesystem. CPU excludes idle and I/O wait. It needs two samples between 200 milliseconds and 30 seconds apart. The CLI waits 250 milliseconds. The dashboard normally gets its first percentage on the second refresh.
+
+The server keeps one CPU baseline in memory and reads counters only on report requests. No samples enter SQLite. Missing readings and unsupported platforms show unavailable, represented by JSON null. Linux counters can reflect a broader host than a container’s resource limits. These values do not change simulated allocations.
+
 ### Check local CLI availability
 
 Run **cargo run -- doctor** for a one-time check or **cargo run -- doctor --save** to update the capacity dashboard in this workspace. Use a trusted PATH. Each of Git, Codex, agy (Antigravity), OpenCode, Claude and Pi receives only **--version** with a five-second timeout. The saved batch contains tool identifiers, a start timestamp and outcomes. Grand Line discards command output. All scenarios in this workspace share the saved results.

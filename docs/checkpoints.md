@@ -179,3 +179,11 @@ The 15-minute expiry is a prototype default. Checks use trusted local executable
 A disposable PATH fixture verified the Antigravity alias, rejection of unlisted executables and paths, one-time checks without cache writes, and independent updates. A failed version check left the simulated transfer available. Dashboard tests covered missing, failed, unknown, expired and timed-out checks. Formatting, Clippy, deslop-please and the full check passed with 44 Rust tests and two Node tests.
 
 These checks are advisory and do not establish login or quota. No live provider ran. Next, extend local machine visibility with a read-only host resource snapshot that reports unavailable metrics explicitly and avoids persisting samples.
+
+## Twenty-second checkpoint · Local host resources
+
+[Inspect the server](../README.md#inspect-local-host-resources) with **cargo run -- host** or the capacity dashboard. Linux reports aggregate CPU utilization, available memory and working filesystem space. Sampling runs on request, keeps one CPU baseline in memory and leaves SQLite untouched. A dashboard disconnect clears the readings.
+
+A local CLI run returned all three metrics. A disposable workspace stayed empty after the command. Tests covered guest and wait accounting, counter regression, missing data, long gaps, invalid units, zero readings and reconnects. Changes to host readings alone preserved the existing project list. Formatting, Clippy, deslop-please and the full check passed with 48 Rust tests and two Node tests.
+
+Other operating systems report unavailable. Linux host figures may exceed a container’s limits. No provider or agent ran. Next, measure the control plane’s own resident memory and write activity separately from host totals without retaining a sample log.

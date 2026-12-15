@@ -1,3 +1,4 @@
+mod host;
 use grand_line::{checkpoint::Checkpoint, config, journal::Journal};
 use std::{env, error::Error, path::Path, process::Command};
 use tiny_http::{Header, Response, Server};
@@ -10,6 +11,13 @@ const CHECKPOINT_HELP: &str = "checkpoint propose <goal> | serve | status | appr
 fn main() -> Outcome {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        Some("host") => {
+            let mut monitor = host::Monitor::default();
+            monitor.sample();
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            println!("{}", serde_json::to_string(&monitor.sample())?);
+            Ok(())
+        }
         Some("serve") => serve(View::Prototype(args.get(1).map(String::as_str))),
         Some("checkpoint") => {
             let mut db=Checkpoint::open(Path::new("grand-line-prototype.sqlite"))?;
@@ -48,7 +56,7 @@ fn main() -> Outcome {
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
         _ => Err(
-            "usage: grand-line simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
+            "usage: grand-line host | simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
                 .into(),
         ),
     }
@@ -197,6 +205,7 @@ fn serve(mut view: View<'_>) -> Outcome {
     );
     let server = Server::http("127.0.0.1:4783")?;
     println!("Grand Line prototype at http://127.0.0.1:4783/");
+    let mut monitor = host::Monitor::default();
     for request in server.incoming_requests() {
         if !request
             .headers()
@@ -215,10 +224,11 @@ fn serve(mut view: View<'_>) -> Outcome {
                 ("text/javascript", include_str!("../ui/capacity.js"))
             }
             ("/report", View::Capacity(scenario, db)) => {
-                let Ok(report) = db.simulate(scenario, None) else {
+                let Ok(mut report) = db.simulate(scenario, None) else {
                     let _ = request.respond(Response::empty(503));
                     continue;
                 };
+                report["host"] = serde_json::to_value(monitor.sample())?;
                 snapshot = serde_json::to_string(&report)?;
                 ("application/json", snapshot.as_str())
             }

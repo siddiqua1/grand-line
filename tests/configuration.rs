@@ -1211,3 +1211,26 @@ fn targeted_probe_refresh_preserves_other_checks_and_does_not_gate_simulated_rou
         "agy\nagy\ncodex\n"
     );
 }
+
+#[test]
+fn host_snapshot_is_aggregate_only_and_leaves_workspace_empty() {
+    let ws = Workspace::new("host");
+    let output = Command::new(env!("CARGO_BIN_EXE_grand-line"))
+        .current_dir(&ws.0)
+        .arg("host")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let fields = report.as_object().unwrap();
+    assert_eq!(fields.len(), 3);
+    for key in [
+        "cpu_percent",
+        "memory_available_bytes",
+        "disk_available_bytes",
+    ] {
+        assert!(fields[key].is_null() || fields[key].is_u64());
+    }
+    assert!(fields["cpu_percent"].as_u64().is_none_or(|cpu| cpu <= 100));
+    assert!(fs::read_dir(&ws.0).unwrap().next().is_none());
+}

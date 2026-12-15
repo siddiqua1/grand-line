@@ -12,6 +12,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   })
   const source = readFileSync(new URL('../ui/capacity.js', import.meta.url), 'utf8')
   const report = {
+    host: { cpu_percent: null, memory_available_bytes: 2 ** 31, disk_available_bytes: 0 },
     simulation: '<test>', active_revision: 2,
     pending_handoffs: [{project: 'Atlas', unit: 'scan', revision: 1, git: true, contract: 4,
       policy_preview: {policy: 2, role: 'implementation', source: 'antigravity', blocker: null,
@@ -75,17 +76,27 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(policyPreview(), /Contract 4 · Policy 2 preview.*implementation after antigravity.*opencode.*100 available.*→ codex.*0 available, 50 reserved/)
   assert.match(policyPreview(), /opencode.*CLI could not start.*codex.*CLI version check passed/)
   const project = fields.projects.children[0]
+  assert.equal(fields.cpu.textContent, 'CPU unavailable')
+  assert.equal(fields.memory.textContent, 'RAM 2.0 GiB available')
+  assert.equal(fields.disk.textContent, 'Disk 0.0 GiB available')
+  report.host.cpu_percent = 0
+  await tick()
+  assert.equal(fields.cpu.textContent, 'CPU 0%')
+  assert.equal(fields.projects.children[0], project)
   available = false
   await tick()
   assert.match(fields.signal.textContent, /stale/)
   assert.equal(fields.projects.children[0], project)
   assert.match(cli(), /status stale/)
+  assert.equal(fields.cpu.textContent, 'CPU unavailable')
+  assert.equal(fields.memory.textContent, 'RAM unavailable')
   assert.equal(policyPreview(), undefined)
   assert.match(fields.pending.children[0].children[1].textContent, /refresh to review/)
   assert.equal(preview(), undefined)
   available = true
   await tick()
   assert.match(cli(), /version check passed/)
+  assert.equal(fields.cpu.textContent, 'CPU 0%')
   report.probes.codex = {state: 'unknown'}
   await tick()
   assert.match(cli(), /CLI unknown/)

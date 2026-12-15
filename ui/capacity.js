@@ -6,6 +6,13 @@ function node(tag, text, style) {
   return element
 }
 
+function drawHost(host) {
+  const space = bytes => Number.isFinite(bytes) ? (bytes / 2 ** 30).toFixed(1) + ' GiB available' : 'unavailable'
+  field('cpu').textContent = 'CPU ' + (Number.isFinite(host?.cpu_percent) ? host.cpu_percent + '%' : 'unavailable')
+  field('memory').textContent = 'RAM ' + space(host?.memory_available_bytes)
+  field('disk').textContent = 'Disk ' + space(host?.disk_available_bytes)
+}
+
 function probeStatus(probe) {
   const labels = {passed: 'version check passed', failed: 'version check failed', unavailable: 'could not start', timeout: 'version check timed out', stale: 'check expired'}
   return 'CLI ' + (labels[probe?.state] || 'unknown')
@@ -124,7 +131,8 @@ async function update() {
   try {
     const response = await fetch('/report', { cache: 'no-store', signal: AbortSignal.timeout(6000) })
     if (!response.ok) throw Error()
-    const report = await response.json()
+    const { host, ...report } = await response.json()
+    drawHost(host)
     const content = JSON.stringify(report)
     if (content !== last) draw(report)
     else if (field('signal').className === 'stale') {
@@ -136,6 +144,7 @@ async function update() {
     field('signal').className = ''
     field('signal').textContent = 'Local simulation · read only'
   } catch {
+    drawHost(null)
     if (last && field('signal').className !== 'stale') {
       const previous = JSON.parse(last)
       drawPools(previous, true)
