@@ -1301,6 +1301,19 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
         let failed = db
             .act(action(name, 1, json!({"choose":1-winning})))
             .unwrap();
+        let nodes = failed["projects"][i]["workflow"].as_array().unwrap();
+        for (n, node) in nodes.iter().enumerate() {
+            for dep in node["requires"].as_array().unwrap() {
+                assert!(nodes[..n].iter().any(|parent| parent["id"] == *dep));
+            }
+        }
+        let blocker = if name == "Atlas" {
+            "check-1"
+        } else {
+            "check-0"
+        };
+        assert_eq!(nodes[4]["blockers"], json!([blocker]));
+        assert_eq!(nodes[4]["state"], "blocked");
         let result = &failed["projects"][i]["evidence"];
         assert_eq!(result["passed"], false);
         assert_eq!(
@@ -1314,9 +1327,14 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
         );
         let reopened = db.act(action(name, 2, json!("reopen"))).unwrap();
         assert!(reopened["projects"][i]["evidence"].is_null());
+        assert_eq!(
+            reopened["projects"][i]["workflow"][4]["blockers"],
+            json!(["check-0", "check-1"])
+        );
         let passed = db.act(action(name, 3, json!({"choose":winning}))).unwrap();
         assert_eq!(passed["projects"][i]["evidence"]["passed"], true);
         assert_eq!(passed["projects"][i]["decision_revision"], 4);
+        assert_eq!(passed["projects"][i]["workflow"][4]["state"], "passed");
     }
     let paused = db.act(action("Atlas", 4, json!("pause"))).unwrap();
     assert_eq!(paused["projects"][0]["decision_revision"], 4);
@@ -1331,6 +1349,8 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
     let report = db.snapshot().unwrap();
     assert!(report["projects"][0]["evidence"].is_null());
     assert!(report["projects"][1]["evidence"].is_null());
+    assert_eq!(report["projects"][1]["workflow"][2]["state"], "expired");
+    assert_eq!(report["projects"][1]["workflow"][4]["state"], "blocked");
     assert_eq!(report["projects"][2]["evidence"]["passed"], true);
 }
 

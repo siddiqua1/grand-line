@@ -188,6 +188,7 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
         .query_map([checks::CONTRACT], |row| {
             let name: String = row.get(0)?;
             let choice: Option<u8> = row.get(3)?;
+            let paused: bool = row.get(2)?;
             let stored: Option<String> = row.get(5)?;
             let evidence = choice
                 .filter(|_| PROJECTS.contains(&name.as_str()))
@@ -203,7 +204,8 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
                 "latest":row.get::<_,String>(8)?,
                 "evidence":evidence,"decision_revision":row.get::<_,Option<i64>>(4)?,
                 "name":name,"revision":row.get::<_,i64>(1)?,
-                "paused":row.get::<_,bool>(2)?,"choice":choice
+                "paused":paused,"choice":choice,
+                "workflow":checks::workflow(&name,choice.is_some(),paused,evidence.as_ref())
             }))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

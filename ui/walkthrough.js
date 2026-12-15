@@ -144,6 +144,44 @@ function renderFleet() {
     fallback.focus({preventScroll: true})
   }
 }
+let inspected
+function workflow(project) {
+  const {workflow: nodes, name, evidence, choice} = project
+  const container = item('div', null, 'workflow')
+  const view = item('div', null, graph ? 'graph' : 'board')
+  const info = item('div', null, 'inspection')
+  info.setAttribute('aria-live', 'polite')
+  const labels = ids => ids.map(id => nodes.find(node => node.id === id).label).join(', ')
+  function inspect(node) {
+    inspected = node?.id
+    for (const el of view.children) el.setAttribute('aria-pressed', String(el.dataset.node === inspected))
+    info.hidden = !node
+    info.replaceChildren()
+    if (!node) return
+    const children = nodes.filter(other => other.requires.includes(node.id))
+    info.append(item('strong', node.label + ' · ' + node.state))
+    if (node.requires.length) info.append(item('small', 'Requires ' + labels(node.requires)))
+    if (children.length) info.append(item('small', 'Feeds ' + children.map(c => c.label).join(', ')))
+    if (node.id === 'prototype') info.append(item('p', scenarios[name].goal + ' · fictional inputs'))
+    if (node.id === 'decision') info.append(item('p', choice === null ? scenarios[name].question : scenarios[name].options[choice][0]))
+    if (node.check !== undefined) {
+      const check = evidence?.checks[node.check]
+      info.append(item('p', check ? check.criterion + ' · ' + check.observed : scenarios[name].requirement))
+    }
+    if (node.blockers?.length) info.append(item('p', 'Blocked by ' + labels(node.blockers), 'pending'))
+    if (node.id === 'result' && !node.blockers.length) info.append(item('p', 'Both local checks passed for decision r' + project.decision_revision + '.'))
+  }
+  for (const node of nodes) {
+    const el = button(node.label, () => inspect(inspected === node.id ? null : node))
+    el.dataset.node = node.id
+    const color = ['failed', 'expired', 'open'].includes(node.state) ? 'pending' : ['passed', 'ready', 'selected'].includes(node.state) ? 'passed' : 'muted'
+    el.append(item('small', node.state, color))
+    view.append(el)
+  }
+  inspect(nodes.find(node => node.id === inspected))
+  container.append(view, info)
+  return container
+}
 function renderReview(project) {
   const {name, revision, choice, paused, evidence} = project
   const scenario = scenarios[name]
@@ -155,13 +193,11 @@ function renderReview(project) {
   const routing = allocation(name)
   const toggle = item('div', null, 'tabs')
   for (const [label, mode] of [['Board', false], ['Log Pose', true]]) {
-    toggle.append(button(label, () => { graph = mode; renderReview(review); document.querySelector('[aria-pressed=true]').focus() }, graph === mode))
+    toggle.append(button(label, () => { graph = mode; renderReview(review); document.querySelector('.tabs [aria-pressed=true]').focus() }, graph === mode))
   }
-  const tasks = item('div', null, graph ? 'graph' : 'board')
-  const sources = item('div', null, 'sources')
-  sources.append(...scenario.options.map(([label]) => item('div', label + ' · fixture')))
+  if (review?.name !== name || review?.revision !== revision) inspected = null
+  const tasks = workflow(project)
   const decision = choice === null ? 'Decision pending' : scenario.options[choice][0] + ' selected'
-  tasks.append(sources, item('div', decision), item('div', choice === null ? 'Waiting for a choice' : evidence ? (evidence.passed ? '2 of 2 checks passed' : 'Sample check failed') : 'Evidence expired'))
   const detail = item('details', null)
   detail.append(item('summary', 'Inspect sample evidence'), ...scenario.evidence.map(text => item('p', text)), item('small', 'Local checks use fictional inputs. No agent runs.'))
   const focus = byId('review')
@@ -172,7 +208,7 @@ function renderReview(project) {
   focus.replaceChildren(head, routing, toggle, tasks, detail, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
   if (evidence) {
     const results = item('div', null, 'results')
-    results.append(item('strong', 'Local sample checks · decision r' + project.decision_revision))
+    results.append(item('strong', evidence.checks.filter(c => c.passed).length + ' of ' + evidence.checks.length + ' checks passed'), item('small', 'Local sample · decision r' + project.decision_revision))
     for (const check of evidence.checks) {
       const row = item('p', check.criterion)
       row.append(item('small', (check.passed ? 'Pass' : 'Fail') + ' · ' + check.observed, check.passed ? 'passed' : 'pending'))

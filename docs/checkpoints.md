@@ -275,3 +275,11 @@ Expand the allocation below a project name to inspect its recorded role, policy 
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** inspected Prism’s fallback at 320 pixels, kept its disclosure open while switching to Log Pose, followed the usage link to Atlas and checked the primary provider.
 
 The numbers come from the Rust demo allocator. They describe fictional claims at setup, with no live subscription polling or billing. Next, connect the graph to the actual decision and check dependencies.
+
+## Thirty-fourth checkpoint · Inspectable dependencies
+
+Board and Log Pose now show the same five nodes from Rust. A prototype feeds a decision, two checks depend on it, and the result depends on both. Select a node for its prerequisites, downstream work and observation. In Atlas, choose Prefix index and select Sample result to identify the failed search. Reopen the decision and both checks return to waiting.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. Rust checks cover dependency ordering, missing evidence and the correct blocker for each project. **just walkthrough-test** verified the failing observation, preserved the inspected node when switching views, cleared its details on reopening and confirmed the passing revision. The desktop graph was also inspected in a Chromium screenshot.
+
+The graph projects the fixed local workflow. General graph editing and distributed worker scheduling remain outside this demo. Next, check the whole dashboard at phone and desktop widths and reduce friction in the return flow.

@@ -11,7 +11,7 @@ h1{font-size:1.75rem;letter-spacing:-.04em}
 h2{font-size:1.2rem}
 h3{font-size:1.12rem;margin:20px 0 12px}
 .row{justify-content:space-between}
-nav,.layout,aside,.board,.choices,.sources{display:grid;gap:14px}
+nav,.layout,aside,.board,.choices{display:grid;gap:14px}
 nav{grid-template-columns:repeat(3,1fr);margin:20px 0}
 .layout{grid-template-columns:2fr 1fr;align-items:start}
 section,nav a{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:22px;overflow-wrap:anywhere;min-width:0}
@@ -30,15 +30,25 @@ p,small,nav span,button span{color:var(--muted);display:block}
 small,button span,b{font-size:.88rem}
 nav span{flex:1}
 .tabs{margin:18px 0}
-.board{grid-template-columns:repeat(3,1fr);align-items:center}
-.sources>div,.board>div:not(.sources),.graph>div:not(.sources){border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font-size:.9rem}
-.graph{text-align:center}
-.graph .sources,.choices{grid-template-columns:1fr 1fr}
-.graph>div:not(.sources){position:relative;width:70%;margin:36px auto 0}
-.graph>div:not(.sources)::before{content:'↓';position:absolute;top:-31px;left:50%;color:var(--mint)}
-.graph .sources>div{position:relative}
-.graph .sources>div::after{content:'';position:absolute;top:100%;height:12px;width:55%;left:50%;border-left:1px solid var(--mint);border-bottom:1px solid var(--mint)}
-.graph .sources>div:last-child::after{left:auto;right:50%;border-right:1px solid var(--mint);border-left:none}
+.choices{grid-template-columns:1fr 1fr}
+.workflow button{font-size:.93rem;line-height:1.4;padding:10px 6px;min-width:0}
+.workflow small{margin-top:3px}
+.board{grid-template-columns:repeat(6,1fr);gap:8px}
+.board button{grid-column:span 2}
+.board button:nth-child(-n+2){grid-column:span 3}
+.graph{display:grid;grid-template-columns:1fr 1fr;gap:32px 16px}
+.graph button{position:relative;grid-column:span 2;width:66%;justify-self:center}
+.graph [data-node^=check]{grid-column:span 1;width:100%}
+.graph [data-node=decision]::before{content:'↓';position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);color:var(--mint)}
+.graph [data-node^=check]::before,.graph [data-node^=check]::after{content:'';position:absolute;left:50%;width:calc(50% + 10px);height:16px;border-left:1px solid var(--mint)}
+.graph [data-node^=check]::before{bottom:100%;border-top:1px solid var(--mint)}
+.graph [data-node^=check]::after{top:100%;border-bottom:1px solid var(--mint)}
+.graph [data-node=check-1]::before,.graph [data-node=check-1]::after{left:auto;right:50%;border-left:0;border-right:1px solid var(--mint)}
+.graph [data-node=decision]::after,.graph [data-node=result]::before{content:'';position:absolute;left:50%;height:17px;border-left:1px solid var(--mint)}
+.graph [data-node=decision]::after{top:100%}
+.graph [data-node=result]::before{bottom:100%}
+.inspection{background:var(--bg);padding:14px;border-radius:10px;margin-top:12px}
+.inspection p{margin-top:8px}
 details{margin-top:18px;padding:12px 0;border-block:1px solid var(--line)}
 details p{margin:8px 0}
 .choices button{text-align:left;font-weight:650;color:var(--mint)}
@@ -47,7 +57,7 @@ ol{list-style:none;padding:0}
 li,#capacity div{margin-top:14px}
 meter{display:block;width:100%;accent-color:var(--mint)}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}#host{margin-left:0}}
-@media(max-width:650px){nav,aside,.choices,.board{grid-template-columns:1fr}section,nav a{padding:14px}nav{gap:8px}nav a{display:grid;grid-template-columns:1fr auto;gap:2px}nav span{grid-column:1/-1;grid-row:2}main{padding-top:18px}header{gap:6px;align-items:flex-start;flex-direction:column}h1{font-size:1.4rem}}
+@media(max-width:650px){nav,aside,.choices{grid-template-columns:1fr}section,nav a{padding:14px}nav{gap:8px}nav a{display:grid;grid-template-columns:1fr auto;gap:2px}nav span{grid-column:1/-1;grid-row:2}main{padding-top:18px}header{gap:6px;align-items:flex-start;flex-direction:column}h1{font-size:1.4rem}}
 .muted{color:var(--muted)}
 .requirement,.results{margin-bottom:16px}
 .results{background:var(--bg);border-radius:12px;padding:16px}
@@ -66,3 +76,4 @@ main>.row h1{margin-right:auto}
 .allocation summary:hover,.inputs summary:hover{text-decoration:underline}
 #capacity a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;margin-top:4px;border-bottom:1px solid var(--line);font-size:.93rem}
 #capacity a:hover{color:var(--mint);text-decoration:underline}
+@media(max-width:480px){.board{grid-template-columns:1fr 1fr}.board button,.board button:nth-child(-n+2){grid-column:span 1}.board button:last-child{grid-column:span 2}}
