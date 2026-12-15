@@ -10,6 +10,7 @@ check:
     node --check tests/walkthrough.mjs
     node --check tests/walkthrough-server.mjs
     node --check tests/bench-walkthrough.mjs
+    node --check tests/bench-browser.mjs
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
     cargo test --locked --workspace
@@ -37,3 +38,7 @@ walkthrough-test:
 bench-walkthrough:
     cargo build --release --locked --target-dir target
     node --test tests/bench-walkthrough.mjs
+
+bench-browser:
+    cargo build --release --locked --target-dir target
+    node --test tests/bench-browser.mjs

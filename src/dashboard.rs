@@ -2,7 +2,7 @@
 use crate::{Outcome, host::Monitor};
 use grand_line::config::Walkthrough;
 use std::{
-    io::Read,
+    io::{Read, Write},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -105,17 +105,87 @@ fn handle(mut request: Request, db: &mut Walkthrough, monitor: &mut Monitor) {
         Ok((mime, body)) => (200, mime, body),
         Err(status) => (status, "text/plain", String::new()),
     };
-    let _ = request.respond(Response::from_string(body).with_status_code(status)
-        .with_header(Header::from_bytes("Content-Type",format!("{mime}; charset=utf-8")).unwrap())
-        .with_header(Header::from_bytes("Cache-Control","no-store").unwrap())
-        .with_header(Header::from_bytes("X-Content-Type-Options","nosniff").unwrap())
-        .with_header(Header::from_bytes("Content-Security-Policy","default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'").unwrap()));
+    let mut packet = Vec::with_capacity(body.len() + 512);
+    let policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'";
+    let response = Response::from_string(body)
+        .with_status_code(status)
+        .with_header(Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap())
+        .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())
+        .with_header(Header::from_bytes("X-Content-Type-Options", "nosniff").unwrap())
+        .with_header(Header::from_bytes("Content-Security-Policy", policy).unwrap());
+    // Keep headers and body together on persistent loopback connections.
+    if response
+        .raw_print(
+            &mut packet,
+            request.http_version().clone(),
+            request.headers(),
+            request.method() == &Method::Head,
+            None,
+        )
+        .is_ok()
+    {
+        let mut writer = request.into_writer();
+        let _ = writer.write_all(&packet).and_then(|_| writer.flush());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::{io::Write, net::TcpStream};
+
+    #[test]
+    fn consecutive_responses_keep_boundaries_and_headers() {
+        use std::io::{BufRead, BufReader};
+        use std::time::Duration;
+
+        let mut db = Walkthrough::open(Path::new(":memory:")).unwrap();
+        let mut monitor = Monitor::default();
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let timeout = Duration::from_secs(3);
+        let mut client =
+            BufReader::new(TcpStream::connect(server.server_addr().to_ip().unwrap()).unwrap());
+        client.get_ref().set_read_timeout(Some(timeout)).unwrap();
+        for (path, status) in [
+            ("/walkthrough.js", 200),
+            ("/missing", 404),
+            ("/api/state", 200),
+        ] {
+            write!(
+                client.get_mut(),
+                "GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n"
+            )
+            .unwrap();
+            handle(
+                server.recv_timeout(timeout).unwrap().unwrap(),
+                &mut db,
+                &mut monitor,
+            );
+            let mut headers = String::new();
+            while !headers.ends_with("\r\n\r\n") {
+                assert!(client.read_line(&mut headers).unwrap() > 0);
+            }
+            assert!(headers.starts_with(&format!("HTTP/1.1 {status} ")));
+            assert!(headers.contains("Cache-Control: no-store"));
+            assert!(headers.contains("frame-ancestors 'none'"));
+            let size = headers
+                .lines()
+                .find_map(|line| line.strip_prefix("Content-Length: "))
+                .unwrap()
+                .parse::<usize>()
+                .unwrap();
+            let mut body = vec![0; size];
+            client.read_exact(&mut body).unwrap();
+            match path {
+                "/walkthrough.js" => assert_eq!(body, include_bytes!("../ui/walkthrough.js")),
+                "/api/state" => {
+                    let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                    assert_eq!(value["projects"].as_array().unwrap().len(), 3);
+                }
+                _ => assert!(body.is_empty()),
+            }
+        }
+    }
 
     #[test]
     fn only_same_origin_bounded_demo_actions_change_state() {

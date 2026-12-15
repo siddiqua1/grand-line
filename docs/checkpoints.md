@@ -315,3 +315,13 @@ Select **Local host** for machine CPU, available memory and disk, followed by Gr
 **just bench-walkthrough** ran a release server in a temporary directory on Linux. After warmup, the server consumed zero measurable CPU ticks over five idle seconds at 100 ticks per second. During 1,000 sequential loopback snapshot requests, median latency was 1.66 ms, p95 was 42.20 ms and p99 was 42.45 ms including Node fetch and JSON parsing. The final resident and peak readings were 6,684,672 bytes. The server recorded zero additional write bytes and the database bytes and modification time stayed unchanged. This single-host run excludes browsers, builds and agents. It does not establish a production resource ceiling.
 
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** verified missing versus zero metrics, the 320-pixel dialog and stale readings across a disconnect and recovery. Next, measure warm dashboard opening separately from API latency and investigate the slower responses.
+
+## Thirty-ninth checkpoint · Warm dashboard opening
+
+A local probe saw response headers arrive promptly while the body sometimes followed about 41 ms later on a reused connection. Static files showed the same pattern. The loopback server now lets tiny_http format each bounded response in memory and writes its headers and body together.
+
+**just bench-browser** uses release mode and headless Chromium. It excludes one warmup per viewport and measures navigation to an animation frame after three project links, three Inbox rows and two enabled choices exist. Across 20 opens per width the original p95 was 156.2 ms at 390 pixels and 156.9 ms at 1280. The final run measured 39.0 ms and 39.2 ms. These are local browser timings, excluding startup and physical phone hardware.
+
+**just bench-walkthrough** measured 0.25 ms median, 0.46 ms p95 and 0.68 ms p99 for 1,000 sequential snapshot fetches including JSON parsing. Peak server RSS was 6,971,392 bytes with zero additional process write bytes. A new test checked response boundaries and headers for JavaScript, a missing route and JSON on one connection. Formatting, Clippy, deslop-please, **just check** (58 Rust and two Node tests) and **just walkthrough-test** passed.
+
+Next, verify that a larger history and concurrent clients preserve responsiveness and low idle write volume.

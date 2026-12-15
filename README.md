@@ -12,7 +12,7 @@ The server listens on loopback. Local host readings are real. Projects, agent wo
 
 Open **Local host** for machine capacity and Grand Line process memory and writes. Linux provides these counters. Run **just bench-walkthrough** for a release build measurement using a temporary saved database and Node. It measures the server and loopback requests, excluding browser rendering.
 
-With Playwright and its Chromium installed, **just walkthrough-test** runs a disposable browser test on the same port. Stop the walkthrough first.
+With Playwright and its Chromium installed, **just walkthrough-test** runs a disposable browser test on the same port. Use **just bench-browser** to measure warm navigation to enabled decision controls at 390 and 1280 pixels. Stop the walkthrough before running tests or benchmarks.
 
 ## Explore the earlier interface sketches
 
