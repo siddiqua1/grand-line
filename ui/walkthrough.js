@@ -41,10 +41,10 @@ let viewConflict = false
 let busy = false
 let offline = true
 function phase(project) {
-  if (project.paused) return 'Paused'
-  if (project.choice === null) return 'Needs a decision'
-  if (!project.evidence) return 'Needs new evidence'
-  return project.evidence.passed ? 'Sample checks passed' : 'Check failed'
+  if (project.choice === null) return project.paused ? 'Paused' : 'Needs a decision'
+  const prefix = project.paused ? 'Paused · ' : ''
+  if (!project.evidence) return prefix + 'Needs new evidence'
+  return prefix + (project.evidence.passed ? 'Sample checks passed' : 'Check failed')
 }
 function action(label, project, command) {
   const el = button(label, () => sync({workspace: state.workspace, project: project.name, revision: project.revision, command}))
@@ -129,6 +129,9 @@ function renderFreshness() {
   const date = new Date(state.sampled_at * 1000)
   stamp.textContent = offline ? 'Stale · last sync ' + date.toLocaleString() : 'Auto-refresh on · synced ' + date.toLocaleTimeString()
 }
+function newResult(project) {
+  return project.evidence && project.decision_revision > project.revision - project.unread
+}
 function renderFleet() {
   const project = selected()
   const active = document.activeElement
@@ -137,10 +140,16 @@ function renderFleet() {
   byId('projects').replaceChildren(...state.projects.map(p => {
     const link = projectLink(p.name, null)
     if (p === project) link.setAttribute('aria-current', 'true')
-    link.append(item('strong', p.name), item('span', scenarios[p.name].goal), item('b', phase(p), p.paused ? 'muted' : p.evidence?.passed ? '' : 'pending'))
+    const style = p.paused && p.choice === null ? 'muted' : p.evidence?.passed ? '' : 'pending'
+    link.append(item('strong', p.name), item('span', scenarios[p.name].goal), item('b', phase(p), style))
+    if (p.evidence) {
+      const result = item('small', (newResult(p) ? 'New result' : 'Last result') + ' · r' + p.decision_revision + ' · ')
+      result.append(timestamp(p.checked_at))
+      link.append(result)
+    }
     const latest = eventLabel(p.name, p.latest, p.choice)
-    const change = item('small', (p.unread ? p.unread + ' new · ' : '') + latest + ' · ')
-    change.append(timestamp(p.updated))
+    const change = item('small', (p.unread ? p.unread + ' new · ' : '') + latest)
+    if (!p.evidence || p.latest !== 'chosen') change.append(' · ', timestamp(p.updated))
     link.append(change)
     return link
   }))
@@ -464,7 +473,9 @@ function renderStatus(message = '') {
   const waiting = state.projects.filter(p => !p.paused && p.choice === null).length
   const reviewCount = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
   const reminder = unresolved.size ? 'Check ' + [...unresolved.keys()].join(', ') + ' for the last action. No retry was sent. ' : ''
-  byId('status').textContent = message + reminder + waiting + ' awaiting a decision · ' + reviewCount + ' for review'
+  const count = state.projects.filter(newResult).length
+  const results = count ? ' · ' + count + (count === 1 ? ' new result' : ' new results') : ''
+  byId('status').textContent = message + reminder + waiting + ' awaiting a decision · ' + reviewCount + ' for review' + results
 }
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return

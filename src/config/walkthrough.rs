@@ -273,7 +273,7 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
     let projects = tx
         .prepare_cached(
             "SELECT p.project,p.revision,p.paused,p.choice,e.decision,e.result,
-                    p.revision-coalesce(s.revision,0),a.observed_at,a.event
+                    p.revision-coalesce(s.revision,0),a.observed_at,a.event,d.observed_at
                  FROM demo_project p
                  JOIN demo_activity a ON a.project=p.project AND a.revision=p.revision
                  LEFT JOIN demo_seen s ON s.project=p.project
@@ -281,6 +281,7 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
                  ON e.project=p.project AND e.choice=p.choice AND e.contract=?1
                  AND e.decision=(SELECT max(revision) FROM demo_activity
                      WHERE project=p.project AND event='chosen')
+                 LEFT JOIN demo_activity d ON d.project=e.project AND d.revision=e.decision
                  ORDER BY p.rowid",
         )?
         .query_map([checks::CONTRACT], |row| {
@@ -292,6 +293,7 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
             Ok(json!({
                 "unread":row.get::<_,i64>(6)?,"updated":row.get::<_,i64>(7)?,
                 "latest":row.get::<_,String>(8)?,
+                "checked_at":row.get::<_,Option<i64>>(9)?.filter(|_| evidence.is_some()),
                 "evidence":evidence,"decision_revision":row.get::<_,Option<i64>>(4)?,
                 "name":name,"revision":row.get::<_,i64>(1)?,
                 "paused":paused,"choice":choice,

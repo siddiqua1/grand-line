@@ -32,6 +32,7 @@ test('ten concurrent readers with a long gap since the last decision', {timeout:
       )
       INSERT INTO demo_activity(project,revision,event,choice)
       SELECT 'Atlas',r,CASE WHEN r % 2 THEN 'paused' ELSE 'resumed' END,1 FROM revisions;
+      UPDATE demo_activity SET observed_at=1700000000 WHERE project='Atlas' AND revision=2;
       UPDATE demo_project SET revision=20002 WHERE project='Atlas';
       COMMIT;
     `)
@@ -57,6 +58,8 @@ test('ten concurrent readers with a long gap since the last decision', {timeout:
       } else {
         assert.equal(result.projects[0].revision, 20002)
         assert.equal(result.projects[0].decision_revision, 2)
+        assert.equal(result.projects[0].checked_at, 1700000000)
+        assert.notEqual(result.projects[0].updated, result.projects[0].checked_at)
         assert.equal(result.projects[0].evidence.passed, true)
         assert.equal(result.activity.length, 32)
       }

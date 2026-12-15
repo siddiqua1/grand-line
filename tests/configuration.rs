@@ -1349,6 +1349,8 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
     let report = db.snapshot().unwrap();
     assert!(report["projects"][0]["evidence"].is_null());
     assert!(report["projects"][1]["evidence"].is_null());
+    assert!(report["projects"][0]["checked_at"].is_null());
+    assert!(report["projects"][1]["checked_at"].is_null());
     assert_eq!(report["projects"][1]["workflow"][2]["state"], "expired");
     assert_eq!(report["projects"][1]["workflow"][4]["state"], "blocked");
     assert_eq!(report["projects"][2]["evidence"]["passed"], true);

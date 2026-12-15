@@ -365,3 +365,11 @@ The compiled walkthrough embeds the UI and demo settings. Use **walkthrough --po
 Built offline with cached dependencies on x86-64 Linux. Both documented launch commands worked from a clean source export. A copied release executable in an empty working directory with spaces and an empty environment served the assets, saved an Atlas decision and restored it after restart. Scratch mode left no database. All six browser, recovery and benchmark cases ran concurrently while a scratch dashboard on 4783 kept its original workspace and projects. Formatting, Clippy, deslop-please and **just check** passed with 61 Rust and two Node tests. **just walkthrough-test** passed both browser cases and recovery.
 
 The binary still needs compatible system libraries. Other operating systems remain untested. Next, check how quickly a returning user can distinguish new evidence from changes in activity across projects.
+
+## Forty-fifth checkpoint · Result age across projects
+
+Fleet cards keep the current check outcome visible while paused. **New result** counts a project once when its current validated decision is newer than its read marker. **Mark as read** changes that label to **Last result**. Pausing and resuming update the activity age independently. Reopening removes the old result from the count and keeps it in history.
+
+A 320-pixel Chromium test reproduced a hidden failed check before the change. After restart it now distinguishes a paused failure, a previously read pass with newer activity and a reopened decision. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (three Chromium cases and recovery) passed. **just bench-history** preserved a fixed decision timestamp through 20,000 subsequent events. The 250 mixed requests had a 3.44 ms p95 in one run with zero measured server write bytes.
+
+The count covers current sample results only. Human triage speed remains unmeasured. Next, check keyboard and screen reader navigation through the return workflow, including attention changes in another tab.
