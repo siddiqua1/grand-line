@@ -28,6 +28,8 @@ Run **just walkthrough** (or **cargo run --locked -- walkthrough**) from this ch
 
 The server listens on loopback. Local host readings are real. Projects, agent work and provider points are fictional. Demo decisions, sample evidence and activity are saved in the dedicated `grand-line-walkthrough.sqlite` workspace. No harness starts. For a fresh run use **just walkthrough-scratch** (or **cargo run --locked -- walkthrough --scratch**). This keeps changes in memory until the server exits. Your saved walkthrough remains untouched.
 
+If a save reply is interrupted, reload the same tab at the same address to compare the request with saved history. The dashboard never resends it automatically. Saved modes keep one pending revision and command per project in browser session storage until answered, dismissed or superseded. Scratch mode and browsers with storage disabled can compare only while the page stays open.
+
 Pick a project and switch to Board or Log Pose, then choose **Save start view**. New tabs at the dashboard root open that project and layout. A project link like [Relay](http://127.0.0.1:4783/#Relay) overrides the project. Open tabs keep their current view.
 
 Open **Local host** for machine capacity and Grand Line process memory and writes. Linux provides these counters. Run **just bench-walkthrough** for a release build measurement using a temporary saved database and Node. It measures the server and loopback requests, excluding browser rendering.

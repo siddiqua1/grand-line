@@ -413,3 +413,11 @@ A reconnect checks the revision immediately after an unconfirmed action. If that
 A Chromium test dropped the response to Atlas r2, replaced that choice at r4 and added 32 unrelated events. The old dashboard could not compare the original request. The updated page reported the exact r2 match with one history read, while displaying the passing choice at r4 after refresh. A second case rejected history from a different workspace, then found the competing action on explicit refresh. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (eight Chromium cases and recovery) passed.
 
 Matching outcomes cannot identify which tab submitted an identical command. Closing or reloading the page loses the pending comparison. Next, test recovery across a page reload without storing project contents or replaying actions.
+
+## Fifty-first checkpoint · Interrupted saves across reload
+
+Saved modes record a pending comparison in session storage before sending an action. It is specific to the workspace, sample contract and project. A reload in the same tab compares the request against the saved state. A confirmed reply, dismissal or subsequent action for that project clears or replaces the comparison. The recovery path issues reads only.
+
+Chromium reloaded after the server committed but before the reply arrived. The page recovered the match with no duplicate POST. A new tab showed no warning. Acting on Atlas in the catch-up workspace left the standard workspace comparison intact. A blocked request remained unrecorded after reload. Scratch mode wrote no pending entry and denying session storage still allowed decisions and in-page recovery. Instrumenting the browser Storage API counted zero mutations in 12 polls and one set plus one removal for a confirmed action. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (ten Chromium cases and recovery) passed.
+
+Session storage is best effort. A new port or cleared session can lose the comparison. Saved history remains in SQLite. Next, check the first-time launch and error states when the dashboard cannot reach its server at all.

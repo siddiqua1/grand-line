@@ -390,6 +390,35 @@ function renderReview(project) {
   updateControls()
 }
 const unresolved = new Map()
+// One comparison per sample project. Never send a stored command to the server.
+function pendingKey(name) {
+  return 'grand-line.walkthrough.pending.' + state.workspace + '.' + name
+}
+function remember(name, payload) {
+  if (state.temporary) return
+  try {
+    if (payload) sessionStorage.setItem(pendingKey(name), JSON.stringify({revision:payload.revision, command:payload.command}))
+    else sessionStorage.removeItem(pendingKey(name))
+  } catch {
+    // Storage can be disabled. The in-page comparison still works.
+  }
+}
+function restorePending() {
+  if (state.temporary) return
+  for (const {name} of state.projects) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(pendingKey(name)))
+      if (!saved) continue
+      const {revision, command} = saved
+      if (!Number.isSafeInteger(revision) || revision < 1) continue
+      if (!['pause','resume','reopen','seen'].includes(command) &&
+          ![0,1].includes(command?.choose) && !['board','graph'].includes(command?.start_view?.layout)) continue
+      unresolved.set(name, {workspace:state.workspace, project:name, revision, command})
+    } catch {
+      // Ignore unreadable tab storage.
+    }
+  }
+}
 async function recoverEvent(submission, background) {
   const {workspace, project, revision, command} = submission
   if (command.start_view || command === 'seen' || submission.event || submission.checking) return
@@ -522,6 +551,7 @@ function showState(next, background, message) {
     graph = next.start_view.layout === 'graph'
   }
   state = next
+  if (opening) restorePending()
   byId('storage').textContent = next.temporary ? 'Temporary · discarded on server exit' : next.catch_up ? 'Catch-up · saved separately' : 'Saved on this machine'
   offline = false
   for (const submission of unresolved.values()) recoverEvent(submission, background)
@@ -564,6 +594,7 @@ async function sync(payload, background = false) {
     byId('status').textContent = payload ? 'Saving…' : 'Refreshing…'
   }
   try {
+    if (payload) remember(payload.project, payload)
     let reply = payload ? await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), signal}) : await fetch('/api/state', {signal})
     const conflict = reply.status === 409
     if (conflict) reply = await fetch('/api/state', {signal})
@@ -571,7 +602,10 @@ async function sync(payload, background = false) {
     const next = await reply.json()
     if (controller.signal.aborted) return
     if (savingView) viewConflict = conflict
-    if (payload && next.workspace === payload.workspace && !conflict) unresolved.delete(payload.project)
+    if (payload && next.workspace === payload.workspace) {
+      unresolved.delete(payload.project)
+      remember(payload.project, null)
+    }
     const saved = next.temporary ? 'Applied for this session. ' : 'Saved locally. '
     const message = conflict ? 'Action declined. Review the latest revision. ' : payload ? saved : ''
     showState(next, background || !!savingView, message)
@@ -611,7 +645,10 @@ byId('reload').onclick = () => location.reload()
 byId('latest').onclick = () => {
   if (!byId('reload').hidden) return location.reload()
   if (offline) return sync()
-  if (unresolved.delete(review.name)) renderStatus()
+  if (unresolved.delete(review.name)) {
+    remember(review.name, null)
+    renderStatus()
+  }
   renderReview(selected())
   jumpTo('focus')
 }
