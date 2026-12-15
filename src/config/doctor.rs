@@ -63,7 +63,7 @@ pub fn doctor(
 }
 
 pub(super) fn cached(tx: &Transaction<'_>) -> Result<Value> {
-    let mut query = tx.prepare(
+    let mut query = tx.prepare_cached(
         "SELECT checked_at, CASE
         WHEN unixepoch()-checked_at NOT BETWEEN 0 AND 899 THEN 'stale'
         WHEN outcome IN ('passed','failed','unavailable','timeout') THEN outcome

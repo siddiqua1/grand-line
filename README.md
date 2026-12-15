@@ -123,6 +123,12 @@ The **Grand Line** row shows the dashboard server’s current and peak resident 
 
 The server keeps CPU and write baselines in memory and reads counters only on report requests. No samples enter SQLite. Missing readings and unsupported platforms show unavailable, represented by JSON null. Linux counters can reflect a broader host than a container’s resource limits. These values do not change simulated allocations.
 
+### Benchmark dashboard polling
+
+Run **just bench-poll** to generate 1,000 reports in a release build against a disposable workspace with 30 projects and 30 pending handoffs. The test opens a read-only connection, warms it up and measures the same SQLite queries, host sampling and JSON serialization used by **/report**. It excludes fixture setup, HTTP transport and browser rendering. It runs without a server or provider calls.
+
+The result includes median and 95th percentile times in microseconds, resident memory at the start, midpoint and end, and process storage writes during the measured loop. Unsupported counters return null. The test checks database bytes, modification time, directory contents and report data excluding host readings. **just check** runs a shorter 20-report version.
+
 ### Check local CLI availability
 
 Run **cargo run -- doctor** for a one-time check or **cargo run -- doctor --save** to update the capacity dashboard in this workspace. Use a trusted PATH. Each of Git, Codex, agy (Antigravity), OpenCode, Claude and Pi receives only **--version** with a five-second timeout. The saved batch contains tool identifiers, a start timestamp and outcomes. Grand Line discards command output. All scenarios in this workspace share the saved results.

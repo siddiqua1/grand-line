@@ -16,3 +16,6 @@ demo:
 
 prototype:
     cargo run --locked -- serve
+
+bench-poll:
+    cargo test --locked --release --bin grand-line polling_leaves_populated_workspace_unchanged -- --nocapture

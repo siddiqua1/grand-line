@@ -1,4 +1,6 @@
 mod host;
+#[cfg(test)]
+mod polling;
 use grand_line::{checkpoint::Checkpoint, config, journal::Journal};
 use std::{env, error::Error, path::Path, process::Command};
 use tiny_http::{Header, Response, Server};
@@ -191,6 +193,16 @@ enum View<'a> {
     Capacity(&'a str, config::Settings),
 }
 
+fn capacity_report(
+    db: &mut config::Settings,
+    scenario: &str,
+    monitor: &mut host::Monitor,
+) -> Result<String, Box<dyn Error + Send + Sync>> {
+    let mut report = db.simulate(scenario, None)?;
+    report["host"] = serde_json::to_value(monitor.sample())?;
+    Ok(serde_json::to_string(&report)?)
+}
+
 fn serve(mut view: View<'_>) -> Outcome {
     let settings = match &view {
         View::Prototype(Some(source)) => config::preview(source)?,
@@ -224,12 +236,11 @@ fn serve(mut view: View<'_>) -> Outcome {
                 ("text/javascript", include_str!("../ui/capacity.js"))
             }
             ("/report", View::Capacity(scenario, db)) => {
-                let Ok(mut report) = db.simulate(scenario, None) else {
+                let Ok(body) = capacity_report(db, scenario, &mut monitor) else {
                     let _ = request.respond(Response::empty(503));
                     continue;
                 };
-                report["host"] = serde_json::to_value(monitor.sample())?;
-                snapshot = serde_json::to_string(&report)?;
+                snapshot = body;
                 ("application/json", snapshot.as_str())
             }
             ("/" | "/index.html", View::Checkpoint(_)) => {

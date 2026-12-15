@@ -34,7 +34,7 @@ fn balances(
     config: &Config,
 ) -> Result<BTreeMap<String, Balance>> {
     let mut result = BTreeMap::new();
-    let mut usage = tx.prepare(
+    let mut usage = tx.prepare_cached(
         "SELECT coalesce(sum(points),0) FROM simulated_claim
                              WHERE scenario=?1 AND provider=?2",
     )?;
@@ -207,7 +207,7 @@ impl Settings {
         };
         let mut projects = BTreeMap::<String, BTreeMap<String, u8>>::new();
         {
-            let mut query = tx.prepare(
+            let mut query = tx.prepare_cached(
                 "SELECT project,provider,sum(points) FROM simulated_claim
                                     WHERE scenario=?1 GROUP BY project,provider",
             )?;
@@ -220,7 +220,7 @@ impl Settings {
             }
         }
         let recent = tx
-            .prepare(
+            .prepare_cached(
                 "SELECT c.project, c.unit, c.role, c.provider, c.points, c.revision, c.fallback, h.unit, f.skipped
              FROM simulated_claim c LEFT JOIN simulated_handoff h
              ON h.scenario=c.scenario AND h.project=c.project AND h.successor=c.unit
@@ -244,7 +244,7 @@ impl Settings {
             })?
             .collect::<Result<Vec<_>>>()?;
         let pending = tx
-            .prepare(
+            .prepare_cached(
                 "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:',
                     a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2, v.local,v.reported, f.revision IS NOT NULL,
                     b.requested,c.role,c.provider,r.policy

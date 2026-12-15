@@ -195,3 +195,11 @@ Other operating systems report unavailable. Linux host figures may exceed a cont
 A Cargo launch showed earlier build writes in the raw counter. The same binary launched directly reported zero. Subtracting the first successful sample excluded that activity. Tests covered the launch offset, irregular intervals, resets, stale and missing samples, zero writes, unit formatting and disconnect recovery. Formatting, Clippy, deslop-please and the full check passed with 51 Rust tests and two Node tests.
 
 This measures one process from its first sample. Startup writes and other CLI processes are outside that window. The one-shot CLI run is not a server benchmark. No agent or provider ran. Next, measure repeated read-only reports against a disposable populated workspace and check whether polling changes the database or grows process memory.
+
+## Twenty-fourth checkpoint · Read-only polling benchmark
+
+[Run the benchmark](../README.md#benchmark-dashboard-polling) with **just bench-poll**. The capacity report now reuses five prepared SQLite statements on the same connection. It still reads fresh data on each request.
+
+In three local release runs per variant, each with 1,000 reports over 30 projects and 30 pending handoffs, median generation time ranged from 201–204 µs before caching and measured 135 µs in each optimized run. The optimized p95 ranged from 138–175 µs. Process writes measured zero bytes in all six runs. Database contents and modification time stayed unchanged. Resident memory rose 28 KiB before caching and 36 KiB with caching. Both variants had identical midpoint and final readings within each run.
+
+Formatting, Clippy, deslop-please and the full check passed with 52 Rust tests and two Node tests. These figures cover the report builder in an isolated test process. They exclude HTTP, browser rendering, workers and long-term idle behavior. No providers ran. Next, exercise concurrent changes during repeated reads and verify each report shows consistent balances, claims and pending handoffs.
