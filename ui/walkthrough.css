@@ -61,3 +61,8 @@ nav small{grid-column:1/-1}
 main>.row h1{margin-right:auto}
 #notice{padding:14px;border:1px solid #ffca82;border-radius:12px;margin-bottom:16px}
 #reason{color:#ffca82;margin-bottom:8px}
+.allocation{margin:6px 0 0;border:0;padding:0}
+.allocation summary{color:var(--muted);padding:8px 0}
+.allocation summary:hover,.inputs summary:hover{text-decoration:underline}
+#capacity a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;margin-top:4px;border-bottom:1px solid var(--line);font-size:.93rem}
+#capacity a:hover{color:var(--mint);text-decoration:underline}

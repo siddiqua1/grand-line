@@ -85,10 +85,29 @@ let review
 function selected() {
   return state.projects.find(p => p.name === location.hash.slice(1)) || state.projects[0]
 }
+function providerName(name) {
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+function allocation(project) {
+  const claim = state.capacity.recent.find(c => c.project === project && c.unit === 'prototype')
+  const points = Object.entries(state.capacity.projects[project]).map(([provider, amount]) => amount + ' ' + providerName(provider) + ' points')
+  const detail = item('details', null, 'allocation')
+  detail.append(item('summary', points.join(' · ') + (claim?.fallback ? ' · Fallback' : ' · Allocation')))
+  if (claim) {
+    const route = claim.fallback ? 'Fallback provider' : 'Primary provider'
+    detail.append(item('p', route + ' · ' + providerName(claim.provider) + ' · ' + claim.role + ' · policy r' + claim.revision))
+    for (const skipped of claim.skipped || []) {
+      detail.append(item('p', providerName(skipped.provider) + ' had ' + skipped.available + ' points available after reserving ' + skipped.reserved + '. This prototype needed ' + claim.points + '.'))
+    }
+    if (claim.fallback && !claim.skipped?.length) detail.append(item('p', 'Fallback reason unavailable.'))
+  }
+  detail.append(item('small', 'Simulated allocation at setup. Reopening a decision consumes no extra points.'))
+  return detail
+}
 function renderFleet() {
   const project = selected()
   const active = document.activeElement
-  const list = active.closest('#activity, #projects, #inbox')
+  const list = active.closest('#activity, #projects, #inbox, #capacity')
   renderInbox()
   byId('projects').replaceChildren(...state.projects.map(p => {
     const link = projectLink(p.name, null)
@@ -105,12 +124,18 @@ function renderFleet() {
     return row
   }))
   byId('capacity').replaceChildren(...Object.entries(state.capacity.balances).map(([provider, pool]) => {
-    const row = item('div', provider)
+    const row = item('div', providerName(provider))
     const bar = item('meter', null)
     bar.max = 100
     bar.value = pool.used
     bar.setAttribute('aria-label', provider + ' used')
     row.append(bar, item('small', pool.used + ' used · ' + pool.reserved + ' reserved · ' + pool.available + ' free'))
+    const projects = Object.entries(state.capacity.projects).filter(([, totals]) => totals[provider])
+    for (const [name, totals] of projects) {
+      const link = projectLink(name, name)
+      link.append(item('small', totals[provider] + ' points'))
+      row.append(link)
+    }
     return row
   }))
   if (list) {
@@ -127,7 +152,7 @@ function renderReview(project) {
   const reading = project.unread ? action('Mark as read', project, 'seen') : item('small', 'Read through r' + revision)
   reading.id = 'reading'
   head.append(reading)
-  const points = Object.entries(state.capacity.projects[name]).map(([provider, amount]) => amount + ' ' + provider + ' points')
+  const routing = allocation(name)
   const toggle = item('div', null, 'tabs')
   for (const [label, mode] of [['Board', false], ['Log Pose', true]]) {
     toggle.append(button(label, () => { graph = mode; renderReview(review); document.querySelector('[aria-pressed=true]').focus() }, graph === mode))
@@ -140,9 +165,11 @@ function renderReview(project) {
   const detail = item('details', null)
   detail.append(item('summary', 'Inspect sample evidence'), ...scenario.evidence.map(text => item('p', text)), item('small', 'Local checks use fictional inputs. No agent runs.'))
   const focus = byId('review')
-  detail.open = review?.name === name && !!focus.querySelector('details[open]')
+  detail.className = 'inputs'
+  detail.open = review?.name === name && !!focus.querySelector('.inputs[open]')
+  routing.open = review?.name === name && !!focus.querySelector('.allocation[open]')
   review = project
-  focus.replaceChildren(head, item('p', points.join(' · ')), toggle, tasks, detail, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
+  focus.replaceChildren(head, routing, toggle, tasks, detail, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
   if (evidence) {
     const results = item('div', null, 'results')
     results.append(item('strong', 'Local sample checks · decision r' + project.decision_revision))

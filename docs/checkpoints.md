@@ -267,3 +267,11 @@ The identifier protects against accidental cross-workspace writes. A database co
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. Both recipes resolved to the expected commands in a dry run. **just walkthrough-test** launched the compiled binary in both modes, saved a temporary decision, reloaded the page, restarted into an empty session and verified the original SQLite file was byte-for-byte unchanged. Resuming the saved run restored Atlas at revision five.
 
 Temporary work ends with the process. The modes share one loopback port so only one runs at a time. Next, explain routing and reserves at the project level using the allocator’s saved evidence.
+
+## Thirty-third checkpoint · Where the points went
+
+Expand the allocation below a project name to inspect its recorded role, policy revision and provider. Prism requested 15 points when Antigravity had five free and ten reserved. Its saved fallback shows why Codex took the claim. Each provider lists the projects using its points and links to their current decisions.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** inspected Prism’s fallback at 320 pixels, kept its disclosure open while switching to Log Pose, followed the usage link to Atlas and checked the primary provider.
+
+The numbers come from the Rust demo allocator. They describe fictional claims at setup, with no live subscription polling or billing. Next, connect the graph to the actual decision and check dependencies.
