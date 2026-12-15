@@ -60,7 +60,7 @@ fn main() -> Outcome {
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
         _ => Err(
-            "usage: grand-line walkthrough [--scratch] | host | simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
+            "usage: grand-line walkthrough [--scratch] [--port <number>] | host | simulate | checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
                 .into(),
         ),
     }

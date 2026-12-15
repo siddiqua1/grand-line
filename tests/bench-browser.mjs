@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { origin, walkthroughServer } from './walkthrough-server.mjs'
+import { walkthroughServer } from './walkthrough-server.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 test('warm navigation to usable fleet and decision controls', {timeout: 60000}, async t => {
-  await walkthroughServer(t, 'release').start()
+  const {origin} = await walkthroughServer(t, 'release').start()
   const browser = await chromium.launch()
   t.after(() => browser.close())
   for (const width of [390, 1280]) {

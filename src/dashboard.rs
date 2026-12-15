@@ -8,21 +8,51 @@ use std::{
 };
 use tiny_http::{Header, Method, Request, Response, Server};
 
-const HOST: &str = "127.0.0.1:4783";
+const USAGE: &str = "usage: grand-line walkthrough [--scratch] [--port <number>]";
+
+fn options(args: &[String]) -> Result<(bool, u16), &'static str> {
+    let mut scratch = false;
+    let mut port = None;
+    let mut args = args.iter();
+    while let Some(flag) = args.next() {
+        match flag.as_str() {
+            "--scratch" if !scratch => scratch = true,
+            "--port" if port.is_none() => {
+                port = Some(args.next().ok_or(USAGE)?.parse().map_err(|_| USAGE)?)
+            }
+            _ => return Err(USAGE),
+        }
+    }
+    Ok((scratch, port.unwrap_or(4783)))
+}
 
 pub fn run(args: &[String]) -> Outcome {
-    let (path, mode) = match args {
-        [] => ("grand-line-walkthrough.sqlite", "saved locally"),
-        [flag] if flag == "--scratch" => (":memory:", "temporary, discarded on exit"),
-        _ => return Err("usage: grand-line walkthrough [--scratch]".into()),
+    if matches!(args, [flag] if flag == "--help" || flag == "-h") {
+        println!(
+            "{USAGE}\nSaves demo state to grand-line-walkthrough.sqlite in the working directory.\n--scratch  Keep changes in memory until exit.\n--port     Loopback port (default 4783). Use 0 to choose an available port."
+        );
+        return Ok(());
+    }
+    let (scratch, port) = options(args)?;
+    let (path, mode) = if scratch {
+        (":memory:", "temporary, discarded on exit")
+    } else {
+        ("grand-line-walkthrough.sqlite", "saved locally")
     };
-    let server = Server::http(HOST)?;
+    let server = Server::http((std::net::Ipv4Addr::LOCALHOST, port)).map_err(|error| {
+        format!("Cannot listen on 127.0.0.1:{port} ({error}). Try walkthrough --port 0.")
+    })?;
+    let host = server
+        .server_addr()
+        .to_ip()
+        .ok_or("Expected loopback address")?
+        .to_string();
     let mut db = Walkthrough::open(Path::new(path))?;
     let mut monitor = Monitor::default();
     monitor.sample();
-    println!("Grand Line walkthrough at http://{HOST}/ · {mode} · simulated work only");
+    println!("Grand Line walkthrough at http://{host}/ · {mode} · simulated work only");
     for request in server.incoming_requests() {
-        handle(request, &mut db, &mut monitor);
+        handle(request, &host, &mut db, &mut monitor);
     }
     Ok(())
 }
@@ -38,10 +68,11 @@ fn exact(request: &Request, field: &'static str, value: &str) -> bool {
 
 fn route(
     request: &mut Request,
+    host: &str,
     db: &mut Walkthrough,
     monitor: &mut Monitor,
 ) -> Result<(&'static str, String), u16> {
-    if !exact(request, "Host", HOST) {
+    if !exact(request, "Host", host) {
         return Err(403);
     }
     let mut state = match (request.method(), request.url()) {
@@ -70,7 +101,7 @@ fn route(
         }
         (&Method::Get, "/api/state") => db.snapshot().map_err(|_| 503u16)?,
         (&Method::Post, "/api/action") => {
-            if !exact(request, "Origin", &format!("http://{HOST}")) {
+            if !exact(request, "Origin", &format!("http://{host}")) {
                 return Err(403);
             }
             if !exact(request, "Content-Type", "application/json") {
@@ -106,8 +137,8 @@ fn route(
     Ok(("application/json", state.to_string()))
 }
 
-fn handle(mut request: Request, db: &mut Walkthrough, monitor: &mut Monitor) {
-    let (status, mime, body) = match route(&mut request, db, monitor) {
+fn handle(mut request: Request, host: &str, db: &mut Walkthrough, monitor: &mut Monitor) {
+    let (status, mime, body) = match route(&mut request, host, db, monitor) {
         Ok((mime, body)) => (200, mime, body),
         Err(status) => (status, "text/plain", String::new()),
     };
@@ -138,7 +169,33 @@ fn handle(mut request: Request, db: &mut Walkthrough, monitor: &mut Monitor) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{io::Write, net::TcpStream};
+    use std::net::TcpStream;
+
+    const HOST: &str = "127.0.0.1:4783";
+
+    #[test]
+    fn port_is_optional_and_only_accepts_a_single_number() {
+        let parse = |input: &str| {
+            options(
+                &input
+                    .split_whitespace()
+                    .map(String::from)
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(parse(""), Ok((false, 4783)));
+        assert_eq!(parse("--scratch --port 0"), Ok((true, 0)));
+        assert_eq!(parse("--port 49152 --scratch"), Ok((true, 49152)));
+        for invalid in [
+            "--port",
+            "--port 65536",
+            "--port localhost:22",
+            "--port 0 --port 1",
+            "--scratch --scratch",
+        ] {
+            assert!(parse(invalid).is_err());
+        }
+    }
 
     #[test]
     fn consecutive_responses_keep_boundaries_and_headers() {
@@ -164,6 +221,7 @@ mod tests {
             .unwrap();
             handle(
                 server.recv_timeout(timeout).unwrap().unwrap(),
+                HOST,
                 &mut db,
                 &mut monitor,
             );
@@ -201,7 +259,12 @@ mod tests {
         let mut post = |host: &str, origin: &str, mime: &str, body: &str| {
             let mut client = TcpStream::connect(server.server_addr().to_ip().unwrap()).unwrap();
             write!(client, "POST /api/action HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
-            handle(server.recv().unwrap(), &mut db, &mut Monitor::default());
+            handle(
+                server.recv().unwrap(),
+                HOST,
+                &mut db,
+                &mut Monitor::default(),
+            );
             let mut reply = String::new();
             client.read_to_string(&mut reply).unwrap();
             reply
@@ -217,6 +280,7 @@ mod tests {
         let other = &body.replace(workspace.as_str().unwrap(), "other");
         assert_eq!(post(HOST, &origin, mime, other), 409);
         assert_eq!(post("other.invalid", &origin, mime, body), 403);
+        assert_eq!(post(HOST, "http://127.0.0.1:4784", mime, body), 403);
         assert_eq!(post(HOST, "null", mime, body), 403);
         assert_eq!(post(HOST, &origin, "text/plain", body), 415);
         assert_eq!(post(HOST, &origin, mime, &" ".repeat(4097)), 413);

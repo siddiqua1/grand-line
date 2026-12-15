@@ -16,7 +16,13 @@ Open **Local host** for machine capacity and Grand Line process memory and write
 
 **just bench-history** uses Node with built-in `node:sqlite` to exercise ten concurrent readers against a temporary database with 20,000 changes after one decision.
 
-**just walkthrough-test** runs the browser and crash recovery tests in disposable directories. It requires Node with built-in `node:sqlite`, Playwright and its Chromium browser. Use **just bench-browser** to measure warm navigation to enabled decision controls at 390 and 1280 pixels. Stop the walkthrough before running tests or benchmarks.
+**just walkthrough-test** runs the browser and crash recovery tests in disposable directories. It requires Node with built-in `node:sqlite`, Playwright and its Chromium browser. Use **just bench-browser** to measure warm navigation to enabled decision controls at 390 and 1280 pixels. Tests and benchmarks use their own loopback ports and leave the saved run alone.
+
+### Run the compiled binary
+
+Build with **cargo build --release --locked --target-dir target**. The executable embeds the dashboard and demo configuration. Copy `target/release/grand-line` into an empty writable directory on a compatible Linux system, run **./grand-line walkthrough** from there and open the printed address. No JavaScript build, Node installation or provider login is required to run it.
+
+The default port is 4783. Use **./grand-line walkthrough --port 0** to select an available loopback port. Different ports still share a saved workspace if launched from the same directory. Use **--scratch** for an independent temporary session. **./grand-line walkthrough --help** lists the options.
 
 ## Explore the earlier interface sketches
 

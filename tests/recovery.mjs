@@ -5,16 +5,16 @@ import { DatabaseSync } from 'node:sqlite'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { origin, walkthroughServer } from './walkthrough-server.mjs'
+import { walkthroughServer } from './walkthrough-server.mjs'
 
-async function snapshot() {
+async function snapshot(origin) {
   const reply = await fetch(origin + '/api/state', {signal: AbortSignal.timeout(3000)})
   assert.equal(reply.status, 200)
   const {projects, activity, capacity, workspace} = await reply.json()
   return {projects, activity, capacity, workspace}
 }
 
-function submit(workspace, choice) {
+function submit(origin, workspace, choice) {
   return fetch(origin + '/api/action', {
     method: 'POST', headers: {Origin:origin, 'Content-Type':'application/json'},
     body: JSON.stringify({workspace, project:'Atlas', revision:1, command:{choose:choice}}),
@@ -40,8 +40,8 @@ async function waitForPendingWriter(reader) {
 
 test('recover an interrupted decision before and after commit', {timeout: 20000}, async t => {
   const {cwd, start, stop} = walkthroughServer(t, 'debug')
-  await start()
-  const before = await snapshot()
+  const {origin} = await start()
+  const before = await snapshot(origin)
   const path = resolve(cwd, 'grand-line-walkthrough.sqlite')
   // Separate processes keep SQLite from sharing locks between the two readers.
   const held = spawn(process.execPath, ['--input-type=module', '-e', `
@@ -57,7 +57,7 @@ test('recover an interrupted decision before and after commit', {timeout: 20000}
     await once(held.stdout, 'data', {signal:AbortSignal.timeout(3000)})
     assert.equal(observer.prepare('PRAGMA journal_mode').get().journal_mode, 'delete')
     observer.exec('PRAGMA busy_timeout = 0')
-    const pending = submit(before.workspace, 0).then(response => response.status, () => 'disconnected')
+    const pending = submit(origin, before.workspace, 0).then(response => response.status, () => 'disconnected')
     await waitForPendingWriter(observer)
     await stop('SIGKILL')
     assert.equal(await pending, 'disconnected')
@@ -70,25 +70,25 @@ test('recover an interrupted decision before and after commit', {timeout: 20000}
     }
   }
   await start()
-  assert.deepEqual(await snapshot(), before)
+  assert.deepEqual(await snapshot(origin), before)
   const fault = new DatabaseSync(path)
   try {
     fault.exec("CREATE TRIGGER reject_event BEFORE INSERT ON demo_activity BEGIN SELECT RAISE(ABORT, 'forced write failure'); END")
-    const failed = await submit(before.workspace, 1)
+    const failed = await submit(origin, before.workspace, 1)
     assert.equal(failed.status, 503)
     assert.equal(await failed.text(), '')
-    assert.deepEqual(await snapshot(), before)
+    assert.deepEqual(await snapshot(origin), before)
     fault.exec('DROP TRIGGER reject_event')
   } finally {
     fault.close()
   }
-  const replies = await Promise.all([submit(before.workspace, 0), submit(before.workspace, 1)])
+  const replies = await Promise.all([submit(origin, before.workspace, 0), submit(origin, before.workspace, 1)])
   assert.deepEqual(replies.map(r => r.status).sort(), [200,409])
   const winner = replies.findIndex(r => r.ok)
   await Promise.all(replies.map(r => r.arrayBuffer()))
   await stop('SIGKILL')
   await start()
-  const after = await snapshot()
+  const after = await snapshot(origin)
   assert.equal(after.projects[0].revision, 2)
   assert.equal(after.projects[0].choice, winner)
   assert.equal(after.projects[0].evidence.passed, winner === 1)

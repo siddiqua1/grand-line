@@ -3,20 +3,20 @@ import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-export const origin = 'http://127.0.0.1:4783'
-
 export function walkthroughServer(t, profile) {
   const cwd = mkdtempSync(resolve('target/walkthrough-'))
   let child
+  let port = 0
   async function start(directory = cwd, ...options) {
-    child = spawn(resolve('target', profile, 'grand-line'), ['walkthrough', ...options], {cwd: directory})
+    child = spawn(resolve('target', profile, 'grand-line'), ['walkthrough', '--port', String(port), ...options], {cwd: directory})
     const signal = AbortSignal.timeout(5000)
     const ready = await Promise.race([
-      once(child.stdout, 'data', {signal}).then(([line]) => String(line).includes('Grand Line walkthrough at ' + origin)),
+      once(child.stdout, 'data', {signal}).then(([line]) => String(line).match(/^Grand Line walkthrough at http:\/\/127\.0\.0\.1:(\d+)\//)),
       once(child, 'exit', {signal}).then(() => false)
     ])
-    if (!ready) throw Error('Walkthrough startup failed. Check that port 4783 is free.')
-    return child.pid
+    if (!ready || (port && port !== Number(ready[1]))) throw Error('Walkthrough startup failed')
+    port = Number(ready[1])
+    return {pid: child.pid, origin: 'http://127.0.0.1:' + port}
   }
   async function stop(signal = 'SIGTERM') {
     if (child?.exitCode === null && !child.signalCode) {

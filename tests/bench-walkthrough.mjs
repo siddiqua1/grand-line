@@ -4,9 +4,9 @@ import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { origin, walkthroughServer } from './walkthrough-server.mjs'
+import { walkthroughServer } from './walkthrough-server.mjs'
 
-async function sample() {
+async function sample(origin) {
   const response = await fetch(origin + '/api/state', {signal: AbortSignal.timeout(3000)})
   assert.equal(response.status, 200)
   return response.json()
@@ -20,12 +20,12 @@ function cpuTicks(pid) {
 
 test('measure release walkthrough using a disposable saved database', {timeout: 60000}, async t => {
   const {cwd, start} = walkthroughServer(t, 'release')
-  const pid = await start()
-  for (let i = 0; i < 10; i++) await sample()
+  const {pid, origin} = await start()
+  for (let i = 0; i < 10; i++) await sample(origin)
   const path = resolve(cwd, 'grand-line-walkthrough.sqlite')
   const original = readFileSync(path)
   const modified = statSync(path, {bigint:true}).mtimeNs
-  const before = await sample()
+  const before = await sample(origin)
   const hz = process.platform === 'linux' ? Number(execFileSync('getconf', ['CLK_TCK'])) : null
   const ticks = hz && cpuTicks(pid)
   const idleStart = performance.now()
@@ -35,11 +35,11 @@ test('measure release walkthrough using a disposable saved database', {timeout: 
   const times = []
   for (let i = 0; i < 1000; i++) {
     const start = performance.now()
-    const snapshot = await sample()
+    const snapshot = await sample(origin)
     times.push(performance.now() - start)
     assert.equal(snapshot.workspace, before.workspace)
   }
-  const after = await sample()
+  const after = await sample(origin)
   assert.deepEqual(after.projects, before.projects)
   assert.deepEqual(readFileSync(path), original)
   assert.equal(statSync(path, {bigint:true}).mtimeNs, modified)

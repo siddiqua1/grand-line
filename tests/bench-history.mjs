@@ -3,9 +3,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
-import { origin, walkthroughServer } from './walkthrough-server.mjs'
+import { walkthroughServer } from './walkthrough-server.mjs'
 
-async function get(path) {
+async function get(origin, path) {
   const response = await fetch(origin + path, {signal: AbortSignal.timeout(5000)})
   assert.equal(response.status, 200)
   return response.json()
@@ -13,8 +13,8 @@ async function get(path) {
 
 test('ten concurrent readers with a long gap since the last decision', {timeout: 60000}, async t => {
   const {cwd, start, stop} = walkthroughServer(t, 'release')
-  await start()
-  const {workspace} = await get('/api/state')
+  const {origin} = await start()
+  const {workspace} = await get(origin, '/api/state')
   const answer = await fetch(origin + '/api/action', {
     method: 'POST', headers: {'Content-Type':'application/json', Origin: origin},
     body: JSON.stringify({workspace, project:'Atlas', revision:1, command:{choose:1}})
@@ -39,7 +39,7 @@ test('ten concurrent readers with a long gap since the last decision', {timeout:
     db.close()
   }
   await start()
-  const before = await get('/api/state')
+  const before = await get(origin, '/api/state')
   const original = readFileSync(path)
   const modified = statSync(path, {bigint:true}).mtimeNs
   const times = []
@@ -48,7 +48,7 @@ test('ten concurrent readers with a long gap since the last decision', {timeout:
       const history = index % 2 === 0
       const cursor = 20002 - 800 * i
       const start = performance.now()
-      const result = await get(history ? '/api/history/Atlas/' + cursor : '/api/state')
+      const result = await get(origin, history ? '/api/history/Atlas/' + cursor : '/api/state')
       times.push(performance.now() - start)
       assert.equal(result.workspace, workspace)
       if (history) {
@@ -63,7 +63,7 @@ test('ten concurrent readers with a long gap since the last decision', {timeout:
     }
   }
   await Promise.all(Array.from({length: 10}, (_, i) => run(i)))
-  const after = await get('/api/state')
+  const after = await get(origin, '/api/state')
   assert.deepEqual(after.projects, before.projects)
   assert.deepEqual(readFileSync(path), original)
   assert.equal(statSync(path, {bigint:true}).mtimeNs, modified)

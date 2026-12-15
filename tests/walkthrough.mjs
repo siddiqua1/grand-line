@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { origin, walkthroughServer } from './walkthrough-server.mjs'
+import { walkthroughServer } from './walkthrough-server.mjs'
 import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 
 test('walkthrough keeps the winning answer across a stale tab and server restart', {timeout: 30000}, async t => {
   const {cwd, start, stop} = walkthroughServer(t, 'debug')
-  await start()
+  const {origin} = await start()
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const errors = []
@@ -327,7 +327,7 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
 
 test('saved start view applies on open without moving another active review', {timeout: 20000}, async t => {
   const {cwd, start, stop} = walkthroughServer(t, 'debug')
-  await start()
+  const {origin} = await start()
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const phone = await browser.newPage({viewport: {width: 320, height: 720}})

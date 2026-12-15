@@ -357,3 +357,11 @@ A matching result shows the requested state was recorded. It cannot attribute id
 Formatting, Clippy, deslop-please and **just check** passed with 60 Rust and two Node tests. **just walkthrough-test** passed both Chromium cases and the process recovery case. A 320-pixel browser saved Prism in Log Pose. A competing tab failed to replace it using an old version. A desktop tab kept Atlas and its expanded evidence open, then loaded Prism after a restart. A direct Relay link kept Log Pose and scratch mode returned to Atlas in Board.
 
 The shared preference covers this local workspace only. Network pairing and native clients remain outside the walkthrough. Next, check the repeatability of the launch instructions from a clean export and remove any dependency on the developer checkout.
+
+## Forty-fourth checkpoint · Standalone launch and concurrent tests
+
+The compiled walkthrough embeds the UI and demo settings. Use **walkthrough --port 0** for an available loopback port or **walkthrough --help** for options. Test servers choose independent ports and reuse them on restart. Each server checks the Host and action Origin against its own address.
+
+Built offline with cached dependencies on x86-64 Linux. Both documented launch commands worked from a clean source export. A copied release executable in an empty working directory with spaces and an empty environment served the assets, saved an Atlas decision and restored it after restart. Scratch mode left no database. All six browser, recovery and benchmark cases ran concurrently while a scratch dashboard on 4783 kept its original workspace and projects. Formatting, Clippy, deslop-please and **just check** passed with 61 Rust and two Node tests. **just walkthrough-test** passed both browser cases and recovery.
+
+The binary still needs compatible system libraries. Other operating systems remain untested. Next, check how quickly a returning user can distinguish new evidence from changes in activity across projects.
