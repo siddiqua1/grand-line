@@ -53,3 +53,5 @@ cargo run -- checkpoint verify 2
 ```
 
 Use the returned revision at each step. The example assumes a fresh database. A new proposal supersedes the old decision. Only the fixed Git version probe runs. The goal text is a label, never a command. The disposable database is grand-line-prototype.sqlite. Keep goals free of private information as any local process can see this preview.
+
+Verification records a start revision before launching Git. The supervisor gives the direct child five seconds, discards output and records the result separately. A superseding goal is blocked during this interval. If the supervisor exits before recording a result, read **checkpoint status** and use **cargo run -- checkpoint recover 3** with the actual start revision. Recovery requires the supervisor lock to be free and records an unknown outcome. Check for surviving processes before proposing a fresh goal. Keep the SQLite file and its adjacent lock file together on local storage.

@@ -35,3 +35,11 @@ Run the local checkpoint exercise above. Keep the page open, stop the server, ap
 The loopback smoke test retrieved revisions 2 and 3 after restarting from cursor 1. A repeat read returned no events, and a negative cursor returned HTTP 400. The replay test covered 40 revisions across bounded pages. A simulated client test checked stale hints and recovery. Gate results were nine Rust tests and one Node test passing. Physical browser reconnection remains unverified.
 
 This cursor applies to one append-only checkpoint database. Replacing the database with another at the same or higher revision requires reloading the page. There is no worker heartbeat yet. Next, connect a bounded disposable worker to the checkpoint flow, including timeout and interrupted-process recovery.
+
+## Fourth checkpoint · interrupted local probe
+
+The fixed Git version check consumes one approval and records its start before launch. The read-only timeline exposes both start and outcome. Recovery is explicit, scoped to the start revision and blocked while the supervisor holds its lock. It never relaunches the check. See the [local exercise](../README.md#follow-a-real-local-checkpoint).
+
+A Linux smoke test killed the supervisor while a disposable local Git stand-in slept. A competing verify and premature recovery both failed. Recovery after exit recorded an unknown result, replay was rejected and the revision stayed unchanged after the stand-in exited. A separate timeout test stopped a ten-second sleeper with a 50 ms limit. The normal direct-child limit is five seconds. The full gate passed 13 Rust tests and one Node test.
+
+The lock guards the supervisor only. A child can outlive a crashed supervisor, and arbitrary descendants are not contained. This remains a read-only fixed probe. Next, exercise process-tree containment and cancellation with a disposable fixture before allowing general worker commands.

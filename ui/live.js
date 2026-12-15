@@ -30,6 +30,8 @@ function command() {
   switch (rows.at(-1)?.state) {
     case 'Awaiting decision': return run + 'approve ' + cursor + '\n' + run + 'decline ' + cursor
     case 'Ready for probe': return run + 'verify ' + cursor
+    case 'Git probe started': return 'If the supervisor exited, mark this outcome unknown with:\n' + run + 'recover ' + cursor
+    case 'Git probe outcome unknown': return 'Check for a surviving Git process. Propose a fresh goal after reconciliation.'
     default: return ''
   }
 }
