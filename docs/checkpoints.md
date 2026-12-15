@@ -421,3 +421,11 @@ Saved modes record a pending comparison in session storage before sending an act
 Chromium reloaded after the server committed but before the reply arrived. The page recovered the match with no duplicate POST. A new tab showed no warning. Acting on Atlas in the catch-up workspace left the standard workspace comparison intact. A blocked request remained unrecorded after reload. Scratch mode wrote no pending entry and denying session storage still allowed decisions and in-page recovery. Instrumenting the browser Storage API counted zero mutations in 12 polls and one set plus one removal for a confirmed action. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (ten Chromium cases and recovery) passed.
 
 Session storage is best effort. A new port or cleared session can lose the comparison. Saved history remains in SQLite. Next, check the first-time launch and error states when the dashboard cannot reach its server at all.
+
+## Fifty-second checkpoint · First connection
+
+Until the first workspace snapshot arrives, the walkthrough hides empty projects and keeps the inbox and host controls disabled. A failed connection explains the automatic five-second checks and leaves **Refresh** available. The page also gives reload instructions when its script cannot start.
+
+A 320-pixel browser first reproduced an active inbox with no data. It then recovered a direct Relay link after an interrupted request, a 503 and an incomplete response. It issued only GET requests and reported no browser errors. A separate run with JavaScript disabled verified the static guidance. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (12 Chromium cases and recovery) passed.
+
+Recovery requires the page assets to have loaded. If the server was down before navigation, reopen the printed address after starting it. Next, bring the existing Rust reservation workflow into the dashboard with explicit demo-only scope.

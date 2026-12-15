@@ -566,6 +566,10 @@ function showState(next, background, message) {
     review = selected()
     if (focused) byId('focus').focus({preventScroll: true})
   }
+  if (opening) {
+    byId('dashboard').hidden = false
+    byId('jump').disabled = false
+  }
   if (opening && location.hash === '#' + review.name && document.activeElement === document.body) jumpTo('focus')
   if (changed || recovered || !background || message) {
     renderStatus(message)
@@ -591,7 +595,7 @@ async function sync(payload, background = false) {
     busy = true
     updateControls()
     byId('refresh').disabled = true
-    byId('status').textContent = payload ? 'Saving…' : 'Refreshing…'
+    byId('status').textContent = !state ? 'Opening local workspace…' : payload ? 'Saving…' : 'Refreshing…'
   }
   try {
     if (payload) remember(payload.project, payload)
@@ -601,6 +605,10 @@ async function sync(payload, background = false) {
     if (!reply.ok) throw Error()
     const next = await reply.json()
     if (controller.signal.aborted) return
+    if (!next.workspace || !next.start_view || !next.host || !next.capacity ||
+        !Array.isArray(next.activity) || !Array.isArray(next.projects) || !next.projects.length) {
+      throw Error('Incomplete walkthrough snapshot')
+    }
     if (savingView) viewConflict = conflict
     if (payload && next.workspace === payload.workspace) {
       unresolved.delete(payload.project)
@@ -613,6 +621,11 @@ async function sync(payload, background = false) {
     if (controller.signal.aborted) return
     offline = true
     if (payload) unresolved.set(payload.project, payload)
+    if (!state) {
+      const message = 'Waiting for the local workspace. Check that the server is running. Refresh now or wait for the next five-second check.'
+      if (byId('status').textContent !== message) byId('status').textContent = message
+      return
+    }
     byId('status').textContent = payload
       ? 'Could not confirm the action on ' + payload.project + '. No retry was sent.'
       : 'Could not confirm local state. Refresh before acting.'

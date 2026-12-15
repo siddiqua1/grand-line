@@ -834,3 +834,59 @@ test('storage denial leaves the local decision and in-page recovery usable', {ti
   await page.reload()
   await page.getByText('2 of 2 checks passed').waitFor()
 })
+
+test('cold launch keeps controls unavailable until the requested workspace loads', {timeout:15000}, async t => {
+  const {cwd, start} = walkthroughServer(t, 'debug')
+  const {origin} = await start(cwd, '--catch-up')
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({viewport:{width:320,height:568}})
+  page.setDefaultTimeout(3000)
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  const errors = []
+  const methods = []
+  page.on('pageerror', err => errors.push(err.message))
+  page.on('request', req => methods.push(req.method()))
+  let attempt = 0
+  await page.route('**/api/state', route => {
+    attempt++
+    if (attempt === 1) return route.abort()
+    if (attempt === 2) return route.fulfill({status:503})
+    if (attempt === 3) return route.fulfill({json:{workspace:'unrelated', start_view:{}}})
+    return route.continue()
+  })
+  await page.goto(origin + '/#Relay')
+  await page.getByRole('button', {name:'Refresh'}).waitFor()
+  assert.ok(await page.getByRole('button', {name:'Inbox', exact:true}).isDisabled())
+  assert.ok(await page.locator('#projects').isHidden())
+  assert.ok(await page.locator('#focus').isHidden())
+  await page.getByText(/Waiting for the local workspace/).waitFor()
+  await page.getByRole('button', {name:'Refresh'}).click()
+  await page.getByText(/Waiting for the local workspace/).waitFor()
+  assert.equal(attempt, 2)
+  for (let i = 0; i < 2; i++) {
+    const response = page.waitForResponse(origin + '/api/state')
+    await page.clock.fastForward(5000)
+    await (await response).finished()
+    if (i === 0) assert.ok(await page.locator('#focus').isHidden())
+  }
+  await page.getByRole('region', {name:'Relay · r2'}).waitFor()
+  await page.getByText(/Fail · Delivered/).waitFor()
+  assert.ok(await page.getByRole('button', {name:'Inbox · 2'}).isEnabled())
+  assert.ok(await page.locator('#host').isEnabled())
+  assert.equal(attempt, 4)
+  assert.deepEqual(errors, [])
+  assert.ok(methods.every(m => m === 'GET'))
+})
+
+test('cold launch without the script explains how to reload', {timeout:10000}, async t => {
+  const {origin} = await walkthroughServer(t, 'debug').start()
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({javaScriptEnabled:false})
+  await page.goto(origin)
+  assert.match(await page.locator('#status').innerText(), /JavaScript.*reload/)
+  assert.equal(await page.locator('button:enabled:visible').count(), 0)
+  assert.ok(await page.locator('#dashboard').isHidden())
+})
