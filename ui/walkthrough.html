@@ -14,7 +14,10 @@
 <p role="status" id="status">Opening local workspace…</p>
 <nav aria-label="Projects" id="projects"></nav>
 <div class="layout">
-<section tabindex="-1" id="focus" aria-label="Project"></section>
+<section tabindex="-1" id="focus" aria-label="Project">
+<div id="notice" hidden><p role="alert" id="reason"></p><button id="latest">Review latest</button></div>
+<div id="review"></div>
+</section>
 <aside>
 <section id="decisions" tabindex="-1" aria-labelledby="inbox-title"><h2 id="inbox-title">Decision inbox</h2><ol id="inbox"></ol></section>
 <section><h2>Recent changes</h2><ol id="activity"></ol></section>

@@ -243,3 +243,11 @@ The Inbox prioritizes failed or missing evidence ahead of unanswered choices. Pa
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. A 36-update case kept accurate counts beyond the 32-event snapshot, rejected a stale read and preserved the other project. **just walkthrough-test** confirmed an unresolved failure remained first after marking it read and reloading. At 320 pixels the Inbox shortcut and keyboard selection moved focus to the expected sections.
 
 Counts include the user's own decisions. Live changes still require Refresh. Next, keep open tabs current without replacing active controls or silently changing a decision under review.
+
+## Thirtieth checkpoint · Live changes during review
+
+Visible tabs request the local snapshot every five seconds. A newer revision updates the fleet, keeps the older decision and evidence open, and disables changes until **Review latest** or a refresh. Opening another project also loads its current state. A foreground action cancels a pending background request. Failed refreshes disable writes and recovery never resends a decision.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** passed repeatedly in headless Chromium with controlled time, two tabs, a delayed response, simulated visibility changes and a real server restart. The test observed unchanged SQLite bytes and modification time across 25 state requests. That observation covers the demo database file only.
+
+A fresh demo directory can reuse revision numbers. Next, scope browser submissions to the workspace that supplied their revision.

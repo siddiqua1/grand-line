@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import test from 'node:test'
@@ -35,6 +35,8 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   const errors = []
   const page = await browser.newPage()
   const stale = await browser.newPage()
+  await stale.clock.install({time: new Date('2026-01-01T00:00:00Z')})
+  await stale.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
   for (const tab of [page, stale]) {
     tab.on('pageerror', error => errors.push(error.message))
     tab.setDefaultTimeout(3000)
@@ -91,5 +93,69 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await page.keyboard.press('Enter')
   await page.getByText('Prism · r1').waitFor()
   assert.equal(await page.evaluate(() => document.activeElement.id), 'focus')
+  await stale.getByText('Inspect sample evidence').click()
+  await stale.clock.fastForward(5000)
+  await stale.getByText(/Atlas changed to r4/).waitFor()
+  assert.ok(await stale.getByText('Reopen decision').isDisabled())
+  await stale.getByText('Log Pose').click()
+  assert.ok(await stale.getByText('Reopen decision').isDisabled())
+  await stale.getByText('Review latest').click()
+  await stale.getByText('Atlas · r4').waitFor()
+  assert.equal(await stale.locator('details[open]').count(), 1)
+  await stale.getByText('Reopen decision').focus()
+  await page.getByRole('button', {name: /Overlay/}).click()
+  await page.getByText('2 of 2 checks passed').waitFor()
+  await stale.clock.fastForward(5000)
+  await stale.locator('nav a[href="#Prism"]').getByText('Sample checks passed').waitFor()
+  assert.equal(await stale.evaluate(() => document.activeElement.textContent), 'Reopen decision')
+  assert.equal(await stale.locator('details[open]').count(), 1)
+  const path = resolve(cwd, 'grand-line-walkthrough.sqlite')
+  const bytes = readFileSync(path)
+  const modified = statSync(path, {bigint: true}).mtimeNs
+  for (let i = 0; i < 25; i++) {
+    const response = await fetch(origin + '/api/state')
+    assert.equal((await response.json()).projects[0].revision, 4)
+  }
+  assert.deepEqual(readFileSync(path), bytes)
+  assert.equal(statSync(path, {bigint: true}).mtimeNs, modified)
+  await stop()
+  await stale.clock.fastForward(5000)
+  await stale.getByText(/Could not confirm/).waitFor()
+  assert.ok(await stale.getByText('Reopen decision').isDisabled())
+  await start()
+  await stale.clock.fastForward(5000)
+  await stale.getByText(/Auto-refresh on/).waitFor()
+  assert.ok(await stale.getByText('Reopen decision').isEnabled())
+  let reads = 0
+  stale.on('request', request => {
+    if (request.url() === origin + '/api/state') reads++
+  })
+  const visibility = hidden => stale.evaluate(value => {
+    Object.defineProperty(document, 'hidden', {value, configurable: true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await visibility(true)
+  await stale.clock.fastForward(15000)
+  assert.equal(reads, 0)
+  const [response] = await Promise.all([stale.waitForResponse(origin + '/api/state'), visibility(false)])
+  assert.equal(response.status(), 200)
+  assert.equal(reads, 1)
+  await response.finished()
+  const held = Promise.withResolvers()
+  const intercepted = Promise.withResolvers()
+  await stale.route('**/api/state', async route => {
+    const old = await route.fetch()
+    intercepted.resolve()
+    await held.promise
+    await route.fulfill({response: old})
+  }, {times: 1})
+  await stale.clock.fastForward(5000)
+  await intercepted.promise
+  await stale.getByText('Reopen decision').click()
+  await stale.getByText('Atlas · r5').waitFor()
+  held.resolve()
+  await stale.clock.fastForward(5000)
+  await stale.getByText('Atlas · r5').waitFor()
+  assert.equal(await stale.locator('#notice').isVisible(), false)
   assert.deepEqual(errors, [])
 })

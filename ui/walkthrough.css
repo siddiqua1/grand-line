@@ -59,3 +59,5 @@ nav small{grid-column:1/-1}
 #inbox li+li{border-top:1px solid var(--line);padding-top:10px}
 @media(max-width:850px){aside section:first-child{grid-column:1/-1}}
 main>.row h1{margin-right:auto}
+#notice{padding:14px;border:1px solid #ffca82;border-radius:12px;margin-bottom:16px}
+#reason{color:#ffca82;margin-bottom:8px}

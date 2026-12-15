@@ -46,6 +46,7 @@ function phase(project) {
 }
 function action(label, project, command) {
   const el = button(label, () => sync({project: project.name, revision: project.revision, command}))
+  el.dataset.action = 'true'
   el.disabled = offline || busy
   return el
 }
@@ -80,11 +81,14 @@ function renderInbox() {
   })
   byId('inbox').replaceChildren(...(rows.length ? rows : [item('li', 'No open decisions on active projects.')]))
 }
-function render() {
-  if (!state) return
-  const project = state.projects.find(p => p.name === location.hash.slice(1)) || state.projects[0]
-  const {name, revision, choice, paused, evidence} = project
-  const scenario = scenarios[name]
+let review
+function selected() {
+  return state.projects.find(p => p.name === location.hash.slice(1)) || state.projects[0]
+}
+function renderFleet() {
+  const project = selected()
+  const active = document.activeElement
+  const list = active.closest('#activity, #projects, #inbox')
   renderInbox()
   byId('projects').replaceChildren(...state.projects.map(p => {
     const link = projectLink(p.name, null)
@@ -94,14 +98,39 @@ function render() {
     link.append(item('small', (p.unread ? p.unread + ' new · ' : '') + latest + ' · ' + new Date(p.updated * 1000).toLocaleTimeString()))
     return link
   }))
+  byId('activity').replaceChildren(...state.activity.slice(0, 5).map(event => {
+    const row = item('li', null)
+    const link = projectLink(event.project, event.project + ' · ' + eventLabel(event.project, event.event, event.choice))
+    row.append(link, item('small', new Date(event.observed_at * 1000).toLocaleString()))
+    return row
+  }))
+  byId('capacity').replaceChildren(...Object.entries(state.capacity.balances).map(([provider, pool]) => {
+    const row = item('div', provider)
+    const bar = item('meter', null)
+    bar.max = 100
+    bar.value = pool.used
+    bar.setAttribute('aria-label', provider + ' used')
+    row.append(bar, item('small', pool.used + ' used · ' + pool.reserved + ' reserved · ' + pool.available + ' free'))
+    return row
+  }))
+  if (list) {
+    const target = [...list.querySelectorAll('a')].find(link => link.hash === active.hash)
+    const fallback = target || byId('jump')
+    fallback.focus({preventScroll: true})
+  }
+}
+function renderReview(project) {
+  const {name, revision, choice, paused, evidence} = project
+  const scenario = scenarios[name]
   const head = item('div', null, 'row')
   head.append(item('h2', name + ' · r' + revision), action(paused ? 'Resume' : 'Pause', project, paused ? 'resume' : 'pause'))
-  if (project.unread) head.append(action('Mark as read', project, 'seen'))
-  else head.append(item('small', 'Read through r' + revision))
+  const reading = project.unread ? action('Mark as read', project, 'seen') : item('small', 'Read through r' + revision)
+  reading.id = 'reading'
+  head.append(reading)
   const points = Object.entries(state.capacity.projects[name]).map(([provider, amount]) => amount + ' ' + provider + ' points')
   const toggle = item('div', null, 'tabs')
   for (const [label, mode] of [['Board', false], ['Log Pose', true]]) {
-    toggle.append(button(label, () => { graph = mode; render(); document.querySelector('[aria-pressed=true]').focus() }, graph === mode))
+    toggle.append(button(label, () => { graph = mode; renderReview(review); document.querySelector('[aria-pressed=true]').focus() }, graph === mode))
   }
   const tasks = item('div', null, graph ? 'graph' : 'board')
   const sources = item('div', null, 'sources')
@@ -110,7 +139,9 @@ function render() {
   tasks.append(sources, item('div', decision), item('div', choice === null ? 'Waiting for a choice' : evidence ? (evidence.passed ? '2 of 2 checks passed' : 'Sample check failed') : 'Evidence expired'))
   const detail = item('details', null)
   detail.append(item('summary', 'Inspect sample evidence'), ...scenario.evidence.map(text => item('p', text)), item('small', 'Local checks use fictional inputs. No agent runs.'))
-  const focus = byId('focus')
+  const focus = byId('review')
+  detail.open = review?.name === name && !!focus.querySelector('details[open]')
+  review = project
   focus.replaceChildren(head, item('p', points.join(' · ')), toggle, tasks, detail, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
   if (evidence) {
     const results = item('div', null, 'results')
@@ -135,51 +166,94 @@ function render() {
     })
     focus.append(choices)
   }
-  byId('activity').replaceChildren(...state.activity.slice(0, 5).map(event => {
-    const row = item('li', null)
-    const link = projectLink(event.project, event.project + ' · ' + eventLabel(event.project, event.event, event.choice))
-    row.append(link, item('small', new Date(event.observed_at * 1000).toLocaleString()))
-    return row
-  }))
-  byId('capacity').replaceChildren(...Object.entries(state.capacity.balances).map(([provider, pool]) => {
-    const row = item('div', provider)
-    const bar = item('meter', null)
-    bar.max = 100
-    bar.value = pool.used
-    bar.setAttribute('aria-label', provider + ' used')
-    row.append(bar, item('small', pool.used + ' used · ' + pool.reserved + ' reserved · ' + pool.available + ' free'))
-    return row
-  }))
+  updateControls()
+}
+function updateControls() {
+  const stale = review && (review.name !== selected().name || review.revision !== selected().revision)
+  const activeAction = document.activeElement.matches('[data-action]')
+  byId('notice').hidden = !stale
+  if (stale) byId('reason').textContent = review.name + ' changed to r' + selected().revision + '. You’re viewing r' + review.revision + '.'
+  byId('latest').disabled = offline || busy
+  for (const control of document.querySelectorAll('[data-action]')) {
+    control.disabled = offline || busy || stale
+  }
+  if (activeAction && stale && !offline) byId('latest').focus({preventScroll: true})
+}
+function renderHost() {
+  if (!state) return
   const {cpu_percent: cpu, memory_available_bytes: ram} = state.host
   byId('host').textContent = offline ? 'Host offline' : 'Local host · CPU ' + (cpu == null ? '—' : cpu + '%') + (ram == null ? '' : ' · ' + (ram / 2 ** 30).toFixed(1) + ' GiB free')
 }
-async function sync(payload) {
-  if (busy) return
-  busy = true
-  byId('refresh').disabled = true
-  const status = byId('status')
-  status.textContent = payload ? 'Saving…' : 'Refreshing…'
-  try {
-    let reply = payload ? await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)}) : await fetch('/api/state')
-    const conflict = reply.status === 409
-    if (conflict) reply = await fetch('/api/state')
-    if (!reply.ok) throw Error()
-    state = await reply.json()
-    offline = false
+let poll
+function showState(next, background, message) {
+  const changed = !state || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
+  const recovered = offline
+  state = next
+  offline = false
+  renderHost()
+  if (changed || !background) renderFleet()
+  if (!review || !background) renderReview(selected())
+  else if (review.revision === selected().revision && review.unread && !selected().unread) {
+    const focused = document.activeElement === byId('reading')
+    const read = item('small', 'Read through r' + review.revision)
+    read.id = 'reading'
+    byId('reading').replaceWith(read)
+    review = selected()
+    if (focused) byId('focus').focus({preventScroll: true})
+  }
+  if (changed || recovered || !background) {
     const waiting = state.projects.filter(p => !p.paused && p.choice === null).length
-    const review = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
-    status.textContent = (conflict ? 'Action declined. Review the latest revision. ' : payload ? 'Saved locally. ' : '') + waiting + ' awaiting a decision · ' + review + ' for review · Updated ' + new Date().toLocaleTimeString()
-  } catch {
-    offline = true
-    status.textContent = 'Could not confirm local state. Refresh before acting.'
-  } finally {
-    busy = false
-    byId('refresh').disabled = false
-    render()
-    if (payload) byId('focus').focus({preventScroll: true})
+    const reviewCount = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
+    byId('status').textContent = message + waiting + ' awaiting a decision · ' + reviewCount + ' for review · Auto-refresh on'
   }
 }
-window.addEventListener('hashchange', () => { render(); focusProject() })
+async function sync(payload, background = false) {
+  if (busy || (background && (poll || document.hidden))) return
+  const controller = new AbortController()
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
+  if (background) poll = controller
+  else {
+    poll?.abort()
+    busy = true
+    updateControls()
+    byId('refresh').disabled = true
+    byId('status').textContent = payload ? 'Saving…' : 'Refreshing…'
+  }
+  try {
+    let reply = payload ? await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), signal}) : await fetch('/api/state', {signal})
+    const conflict = reply.status === 409
+    if (conflict) reply = await fetch('/api/state', {signal})
+    if (!reply.ok) throw Error()
+    const next = await reply.json()
+    if (controller.signal.aborted) return
+    showState(next, background, conflict ? 'Action declined. Review the latest revision. ' : payload ? 'Saved locally. ' : '')
+  } catch {
+    if (controller.signal.aborted) return
+    offline = true
+    byId('status').textContent = 'Could not confirm local state. Refresh before acting.'
+    renderHost()
+  } finally {
+    if (background) poll = null
+    else {
+      busy = false
+      byId('refresh').disabled = false
+      if (payload) byId('focus').focus({preventScroll: true})
+    }
+    updateControls()
+  }
+}
+window.addEventListener('hashchange', () => {
+  if (!state) return
+  renderFleet()
+  renderReview(selected())
+  focusProject()
+})
+byId('latest').onclick = () => { renderReview(selected()); focusProject() }
 byId('jump').onclick = () => byId('decisions').focus()
 byId('refresh').onclick = () => sync()
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) poll?.abort()
+  else sync(null, true)
+})
+setInterval(() => sync(null, true), 5000)
 sync()
