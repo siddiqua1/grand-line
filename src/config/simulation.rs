@@ -52,6 +52,13 @@ fn balances(
     Ok(result)
 }
 
+#[derive(serde::Deserialize, Serialize)]
+struct Skipped {
+    provider: String,
+    available: u8,
+    reserved: u8,
+}
+
 #[derive(Serialize)]
 #[serde(tag = "state", rename_all = "lowercase")]
 enum Decision {
@@ -59,15 +66,16 @@ enum Decision {
         provider: String,
         revision: i64,
         fallback: bool,
+        skipped: Option<Vec<Skipped>>,
     },
     Claimed {
         provider: &'static str,
         revision: i64,
         fallback: bool,
-        skipped: Vec<Value>,
+        skipped: Vec<Skipped>,
     },
     Blocked {
-        skipped: Vec<Value>,
+        skipped: Vec<Skipped>,
     },
 }
 
@@ -94,7 +102,8 @@ impl Claim<'_> {
         }
         let previous = tx
             .query_row(
-                "SELECT role,points,provider,revision,fallback FROM simulated_claim
+                "SELECT role,points,provider,revision,fallback,skipped FROM simulated_claim
+             LEFT JOIN simulated_fallback USING(scenario,project,unit)
              WHERE scenario=?1 AND project=?2 AND unit=?3",
                 params![scenario, project, unit],
                 |r| {
@@ -104,11 +113,12 @@ impl Claim<'_> {
                         r.get::<_, String>(2)?,
                         r.get::<_, i64>(3)?,
                         r.get::<_, bool>(4)?,
+                        r.get::<_, Option<String>>(5)?,
                     ))
                 },
             )
             .optional()?;
-        if let Some((prior_role, cost, provider, version, fallback)) = previous {
+        if let Some((prior_role, cost, provider, version, fallback, history)) = previous {
             if role != prior_role || cost != points {
                 return Err("Unit already claimed with different role or cost".into());
             }
@@ -116,6 +126,11 @@ impl Claim<'_> {
                 provider,
                 revision: version,
                 fallback,
+                skipped: if fallback {
+                    history.as_deref().map(serde_json::from_str).transpose()?
+                } else {
+                    Some(Vec::new())
+                },
             });
         }
 
@@ -125,13 +140,23 @@ impl Claim<'_> {
                 .get_mut(provider)
                 .ok_or("Missing provider balance")?;
             if points > balance.available {
-                skipped.push(json!({"provider":provider,"available":balance.available,"reserved":balance.reserved}));
+                skipped.push(Skipped {
+                    provider: provider.to_owned(),
+                    available: balance.available,
+                    reserved: balance.reserved,
+                });
                 continue;
             }
             tx.execute(
                 "INSERT INTO simulated_claim(scenario,project,unit,role,provider,points,revision,fallback)
                  VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
                 params![scenario,project,unit,role,provider,points,revision,fallback])?;
+            if fallback {
+                tx.execute(
+                    "INSERT INTO simulated_fallback(scenario,project,unit,skipped) VALUES(?1,?2,?3,?4)",
+                    params![scenario,project,unit,serde_json::to_string(&skipped)?],
+                )?;
+            }
             balance.used += points;
             balance.available -= points;
             return Ok(Decision::Claimed {
@@ -195,13 +220,17 @@ impl Settings {
         }
         let recent = tx
             .prepare(
-                "SELECT c.project, c.unit, c.role, c.provider, c.points, c.revision, c.fallback, h.unit
+                "SELECT c.project, c.unit, c.role, c.provider, c.points, c.revision, c.fallback, h.unit, f.skipped
              FROM simulated_claim c LEFT JOIN simulated_handoff h
              ON h.scenario=c.scenario AND h.project=c.project AND h.successor=c.unit
+             LEFT JOIN simulated_fallback f ON f.scenario=c.scenario AND f.project=c.project AND f.unit=c.unit
              WHERE c.scenario=?1 ORDER BY c.rowid DESC LIMIT 10",
             )?
-            .query_map([scenario], |row| {
+            .query_and_then([scenario], |row| -> Result<Value> {
+                let history: Option<String> = row.get(8)?;
+                let skipped = history.as_deref().map(serde_json::from_str::<Vec<Skipped>>).transpose()?;
                 Ok(json!({
+                    "skipped": skipped,
                     "project": row.get::<_,String>(0)?,
                     "unit": row.get::<_,String>(1)?,
                     "role": row.get::<_,String>(2)?,
@@ -212,7 +241,7 @@ impl Settings {
                     "resumed_from": row.get::<_,Option<String>>(7)?
                 }))
             })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         let pending = tx
             .prepare(
                 "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:',

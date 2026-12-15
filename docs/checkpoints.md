@@ -139,3 +139,11 @@ Points are simulated. A blocked request holds no capacity and requires a manual 
 A disposable Git fixture exercised four fallback providers and a competing project claim. Ten repeated runs each launched five CLI processes retrying the same 40-point transfer. OpenCode won at its exact available limit in every run, with one charge and four replays. Dashboard tests covered overlapping ranges, a single-point range, exhausted capacity and recovery after a failed refresh. Formatting, Clippy, deslop-please and the full check passed with 36 Rust tests and two Node tests.
 
 The preview uses synthetic balances and does not reserve capacity. No agent or provider ran. Next, test two distinct handoffs competing for the same last available fallback points and confirm the second uses the next eligible provider or stays blocked.
+
+## Seventeenth checkpoint · Competing projects and fallback history
+
+[Inspect the latest claims](../README.md#watch-the-scenario). Successful fallbacks now save each skipped provider’s available and reserved points in the allocation transaction. The dashboard and CLI replay show those original figures even after policy changes. Older allocations with missing history remain unknown.
+
+Twenty runs each exercised two projects competing for the last 20 unreserved Codex points with and without a later provider. Exactly one project received Codex each time. The other received OpenCode when permitted or remained pending with a 20-point shortfall. A separate upgrade fixture replayed an old claim without spending again. Formatting, Clippy, deslop-please and the full check passed with 38 Rust tests and two Node tests.
+
+These local SQLite tests exercise simulated quotas and do not establish scheduling fairness. No agent or provider ran. Next, add an explicit reassessment path for pending handoffs after a routing policy change, preserving the original claim and requiring fresh evidence checks before transfer.

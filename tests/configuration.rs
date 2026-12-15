@@ -818,3 +818,98 @@ claude = 50
     assert_eq!(after["pending_handoffs"], serde_json::json!([]));
     assert_eq!(after["balances"]["opencode"]["available"], 0);
 }
+
+#[test]
+fn competing_handoffs_share_the_last_points_and_preserve_routing_history() {
+    for (case, extra) in [("next-route", true), ("no-route", false)] {
+        let ws = Workspace::new(case);
+        let mut policy = include_str!("../grand-line.toml").replace("codex = 20", "codex = 80");
+        if extra {
+            policy = policy.replace("[\"codex\"]", "[\"codex\", \"opencode\"]");
+        }
+        fs::write(ws.0.join("routes.toml"), policy).unwrap();
+        let staged = ws.config(&["stage", "routes.toml"]);
+        ws.config(&["activate", staged["ticket"].as_str().unwrap()]);
+        let projects = ["atlas", "relay"];
+        for project in projects {
+            ws.simulate(&["claim", project, "index", "implementation", "45"]);
+            let mut save = SAVE;
+            save[1] = project;
+            ws.simulate(&save);
+        }
+        let workers = projects.map(|project| {
+            let mut request = RESUME;
+            request[1] = project;
+            let child = ws
+                .simulation(&request)
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            (request, child)
+        });
+        let mut winners = 0;
+        for (request, child) in workers {
+            let output = child.wait_with_output().unwrap();
+            assert!(output.status.success());
+            let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+            let decision = &reply["decision"];
+            if decision["provider"] == "codex" {
+                winners += 1;
+                assert_eq!(decision["skipped"], serde_json::json!([]));
+            } else {
+                assert_eq!(
+                    decision["skipped"],
+                    serde_json::json!([{"provider":"codex","available":0,"reserved":80}])
+                );
+                if extra {
+                    assert_eq!(decision["provider"], "opencode");
+                } else {
+                    assert_eq!(decision["state"], "blocked");
+                    continue;
+                }
+            }
+            let replay = ws.simulate(&request);
+            assert_eq!(replay["decision"]["state"], "replay");
+            assert_eq!(replay["decision"]["skipped"], decision["skipped"]);
+        }
+        assert_eq!(winners, 1);
+        let report = ws.simulate(&["status"]);
+        assert_eq!(report["balances"]["codex"]["used"], 20);
+        assert_eq!(report["balances"]["antigravity"]["used"], 90);
+        if extra {
+            assert_eq!(report["balances"]["opencode"]["used"], 20);
+            assert_eq!(report["pending_handoffs"], serde_json::json!([]));
+            assert_eq!(report["recent"][0]["skipped"][0]["reserved"], 80);
+            let ticket = ws.stage("focus");
+            ws.config(&["activate", &ticket]);
+            assert_eq!(ws.simulate(&["status"])["recent"], report["recent"]);
+        } else {
+            assert_eq!(report["pending_handoffs"].as_array().unwrap().len(), 1);
+            assert_eq!(
+                report["pending_handoffs"][0]["capacity_block"]["routes"][0]["shortfall"],
+                20
+            );
+        }
+    }
+}
+
+#[test]
+fn legacy_fallback_replays_without_inventing_a_reason() {
+    let ws = Workspace::new("legacy-fallback");
+    ws.activate_example();
+    ws.simulate(&["claim", "atlas", "one", "implementation", "90"]);
+    let request = ["claim", "relay", "two", "implementation", "20"];
+    let saved = ws.simulate(&request);
+    assert_eq!(saved["recent"][0]["skipped"], saved["decision"]["skipped"]);
+    assert_eq!(saved["recent"][0]["skipped"][0]["reserved"], 10);
+    rusqlite::Connection::open(ws.0.join("grand-line-settings.sqlite"))
+        .unwrap()
+        .execute("DROP TABLE simulated_fallback", [])
+        .unwrap();
+    let replay = ws.simulate(&request);
+    assert_eq!(replay["decision"]["state"], "replay");
+    assert_eq!(replay["decision"]["provider"], "codex");
+    assert_eq!(replay["balances"], saved["balances"]);
+    assert!(replay["decision"]["skipped"].is_null());
+    assert!(replay["recent"][0]["skipped"].is_null());
+}

@@ -110,6 +110,8 @@ If **resume-git** cannot inspect the repository or the snapshot differs, the pen
 
 The dashboard shows only the named scenario. It displays the current policy, synthetic balances, project totals and the ten latest successful allocations. Each claim retains its original policy revision and fallback flag. A reserve shortfall means earlier allocations left less than the current policy protects. The CLI still reports individual blocked attempts. Neither the read-only dashboard nor its report endpoint queries a live account.
 
+For successful fallback allocations, **Latest claims** lists providers skipped for insufficient capacity and the points available and reserved at allocation time. Those figures stay fixed across policy changes and CLI replays. A handoff can go straight to the next provider with no skipped candidates. Older fallback claims with no saved record show **Routing history unavailable**. Run **cargo test --locked --test configuration competing_handoffs** to exercise two projects competing for the same remaining points.
+
 ## Try the Rust experiments
 
 ```sh

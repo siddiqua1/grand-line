@@ -35,6 +35,11 @@ impl Settings {
             revision INTEGER NOT NULL, fallback INTEGER NOT NULL,
             PRIMARY KEY(scenario, project, unit)
         );
+        CREATE TABLE IF NOT EXISTS simulated_fallback(
+            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
+            skipped TEXT NOT NULL,
+            PRIMARY KEY(scenario, project, unit)
+        );
         CREATE TABLE IF NOT EXISTS simulated_contract(
             scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
             revision INTEGER NOT NULL, gate TEXT NOT NULL, required TEXT NOT NULL,

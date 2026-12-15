@@ -23,7 +23,10 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
       {project: 'Atlas', unit: 'last', revision: 2, git: true, capacity_block: {requested: 10, routes: []}}],
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
-    recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1}]
+    recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1,
+      skipped: [{provider: 'opencode', available: 30, reserved: 50}]},
+      {project: 'Atlas', unit: 'legacy', role: 'review', provider: 'codex', points: 1, fallback: true, revision: 1},
+      {project: 'Atlas', unit: 'direct', role: 'review', provider: 'codex', points: 1, fallback: true, revision: 1, skipped: []}]
   }
   let available = true
   let tick
@@ -39,6 +42,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(fields.pools.children[0].children.at(-1).textContent, /short by 20/)
   assert.match(fields.recent.children[0].children[0].textContent, /Resumed from scan/)
   assert.match(fields.recent.children[0].children[1].textContent, /Fallback · Policy 1/)
+  assert.match(fields.recent.children[0].children[2].textContent, /Skipped at allocation.*opencode.*30 available, 50 reserved/)
+  assert.equal(fields.recent.children[1].children[2].textContent, 'Routing history unavailable')
+  assert.equal(fields.recent.children[2].children.length, 2)
   assert.match(fields.pending.children[0].children[1].textContent, /Git checkpoint.*Policy changed/)
   assert.match(fields.pending.children[1].children[1].textContent, /Refresh evidence for contract 3/)
   assert.match(fields.pending.children[1].className, /warning/)
