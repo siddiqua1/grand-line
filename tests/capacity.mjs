@@ -17,7 +17,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
       {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true, verification: null},
       {project: 'Atlas', unit: 'mixed', revision: 2, git: true, inspection_failed: true, verification: {local: 1, reported: 2}},
       {project: 'Atlas', unit: 'manual', revision: 2, git: true, verification: {local: 0, reported: 1}},
-      {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null, capacity_block: {requested: 20, routes: [{provider: 'codex', available: 8, shortfall: 12, retry_min: 1},
+      {project: 'Atlas', unit: 'label', revision: 1, reassessed: 2, git: false, verification: null, capacity_block: {requested: 20, routes: [{provider: 'codex', available: 8, shortfall: 12, retry_min: 1},
         {provider: 'pi', available: 4, shortfall: 16, retry_min: null},
         {provider: 'opencode', available: 9, shortfall: 11, retry_min: 9}]}},
       {project: 'Atlas', unit: 'last', revision: 2, git: true, capacity_block: {requested: 10, routes: []}}],
@@ -57,6 +57,8 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(details[2], /1 verified locally · 2 self-reported/)
   assert.match(details[3], /0 verified locally · 1 self-reported/)
   assert.doesNotMatch(details[4], /verified locally|history unavailable/)
+  assert.match(details[4], /Policy 1 · Reassessed under policy 2/)
+  assert.doesNotMatch(details[4], /Policy changed/)
   assert.match(details[4], /20 requested.*codex.*8 available.*12 short/)
   assert.match(fields.pending.children[4].className, /warning/)
   assert.match(details[5], /No later provider/)

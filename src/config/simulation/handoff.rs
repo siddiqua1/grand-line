@@ -22,6 +22,11 @@ pub enum Base<'a> {
     Repository(&'a Path),
 }
 
+enum Action<'a> {
+    Reassess { contract: Option<i64>, policy: i64 },
+    Resume { successor: &'a str, points: u8 },
+}
+
 fn clear_failure(
     tx: &rusqlite::Transaction<'_>,
     scenario: &str,
@@ -182,6 +187,41 @@ impl Settings {
         successor: &str,
         points: u8,
     ) -> Result<Value> {
+        self.transfer(
+            scenario,
+            project,
+            unit,
+            source,
+            Action::Resume { successor, points },
+        )
+    }
+
+    pub fn reassess(
+        &mut self,
+        scenario: &str,
+        project: &str,
+        unit: &str,
+        source: Base<'_>,
+        contract: Option<i64>,
+        policy: i64,
+    ) -> Result<Value> {
+        self.transfer(
+            scenario,
+            project,
+            unit,
+            source,
+            Action::Reassess { contract, policy },
+        )
+    }
+
+    fn transfer(
+        &mut self,
+        scenario: &str,
+        project: &str,
+        unit: &str,
+        source: Base<'_>,
+        action: Action<'_>,
+    ) -> Result<Value> {
         let pin;
         let (base, observed) = match source {
             Base::Label(label) if label.starts_with("git:") => {
@@ -228,11 +268,56 @@ impl Settings {
         let contract =
             contract::verify(&tx, scenario, &checkpoint, observed.map(|pin| &pin.record))?;
         let (active, config) = policy(&tx)?;
+        let (successor, points) = match action {
+            Action::Reassess {
+                contract: expected,
+                policy,
+            } => {
+                if existing.is_some()
+                    || active == revision
+                    || active != policy
+                    || expected != contract
+                {
+                    return Err(
+                        "Expected a pending handoff, matching contract and changed active policy"
+                            .into(),
+                    );
+                }
+                let routes: Vec<_> = config
+                    .routes(&role, Some(&provider))?
+                    .map(|(name, _)| name)
+                    .collect();
+                if routes.is_empty() {
+                    return Err("No later provider in the active policy".into());
+                }
+                let changed = tx.execute(
+                    "INSERT INTO simulated_reassessment(scenario,project,unit,contract,policy)
+                     VALUES(?1,?2,?3,?4,?5)
+                     ON CONFLICT(scenario,project,unit) DO UPDATE SET
+                       contract=excluded.contract,policy=excluded.policy
+                     WHERE contract IS NOT excluded.contract OR policy!=excluded.policy",
+                    params![scenario, project, unit, contract, policy],
+                )?;
+                if changed > 0 {
+                    tx.execute("DELETE FROM simulated_capacity_block WHERE scenario=?1 AND project=?2 AND unit=?3",
+                        params![scenario, project, unit])?;
+                }
+                clear_failure(&tx, scenario, project, unit)?;
+                tx.commit()?;
+                return Ok(
+                    json!({"source_revision":revision,"policy":policy,"contract":contract,"routes":routes}),
+                );
+            }
+            Action::Resume { successor, points } => (successor, points),
+        };
         if let Some(existing) = &existing {
             if existing != successor {
                 return Err("Checkpoint already resumed by another unit".into());
             }
-        } else if active != revision {
+        } else if active != revision && !tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM simulated_reassessment WHERE scenario=?1 AND project=?2
+                AND unit=?3 AND contract IS ?4 AND policy=?5)",
+            params![scenario,project,unit,contract,active],|r|r.get::<_,bool>(0))? {
             return Err("Routing policy changed. Reassessment required before resuming.".into());
         }
         let claim = Claim {
@@ -246,7 +331,7 @@ impl Settings {
             &tx,
             scenario,
             &config,
-            revision,
+            active,
             &mut capacity,
             Some(&provider),
         )?;

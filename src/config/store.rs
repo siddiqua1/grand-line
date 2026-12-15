@@ -56,6 +56,11 @@ impl Settings {
             revision INTEGER NOT NULL,
             PRIMARY KEY(scenario,project,unit,revision)
         );
+        CREATE TABLE IF NOT EXISTS simulated_reassessment(
+            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
+            contract INTEGER, policy INTEGER NOT NULL,
+            PRIMARY KEY(scenario,project,unit)
+        );
         CREATE TABLE IF NOT EXISTS simulated_capacity_block(
             scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
             contract INTEGER, requested INTEGER NOT NULL CHECK(requested BETWEEN 1 AND 100),

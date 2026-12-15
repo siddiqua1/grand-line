@@ -147,3 +147,11 @@ The preview uses synthetic balances and does not reserve capacity. No agent or p
 Twenty runs each exercised two projects competing for the last 20 unreserved Codex points with and without a later provider. Exactly one project received Codex each time. The other received OpenCode when permitted or remained pending with a 20-point shortfall. A separate upgrade fixture replayed an old claim without spending again. Formatting, Clippy, deslop-please and the full check passed with 38 Rust tests and two Node tests.
 
 These local SQLite tests exercise simulated quotas and do not establish scheduling fairness. No agent or provider ran. Next, add an explicit reassessment path for pending handoffs after a routing policy change, preserving the original claim and requiring fresh evidence checks before transfer.
+
+## Eighteenth checkpoint · Reassess a pending handoff
+
+[Try the reassessment commands](../README.md#reassess-a-handoff-after-a-policy-change). The local operator can approve a changed policy for one pending Git or label handoff. The dashboard retains the original revision alongside the reassessed policy. Only the successor spends points under the new routing order.
+
+Disposable fixtures rejected stale policy and contract approvals, missing fallback routes, changed Git evidence before and after reassessment, and approval after completion. Repeated approval preserved current shortfalls. A successful transfer used the new provider order and replayed after another policy change. Formatting, Clippy, deslop-please and the full check passed with 41 Rust tests and two Node tests.
+
+The local CLI remains trusted and the dashboard is read-only. This workflow uses simulated capacity and launched no agents. Next, preview the changed provider order and current reserves before approving reassessment, including cases where the source is absent.

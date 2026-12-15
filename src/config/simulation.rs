@@ -246,7 +246,7 @@ impl Settings {
             .prepare(
                 "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:',
                     a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2, v.local,v.reported, f.revision IS NOT NULL,
-                    b.requested,c.role,c.provider
+                    b.requested,c.role,c.provider,r.policy
              FROM simulated_handoff h JOIN simulated_claim c USING(scenario,project,unit)
              LEFT JOIN simulated_contract a ON a.scenario=h.scenario AND a.project=h.project
                 AND a.unit=h.unit AND a.revision=(SELECT max(revision) FROM simulated_contract
@@ -255,8 +255,10 @@ impl Settings {
                 AND v.unit=a.unit AND v.revision=a.revision
              LEFT JOIN simulated_inspection_failure f ON f.scenario=a.scenario AND f.project=a.project
                 AND f.unit=a.unit AND f.revision=a.revision
+             LEFT JOIN simulated_reassessment r ON r.scenario=h.scenario AND r.project=h.project
+                AND r.unit=h.unit AND r.contract IS a.revision
              LEFT JOIN simulated_capacity_block b ON b.scenario=h.scenario AND b.project=h.project
-                AND b.unit=h.unit AND b.contract IS a.revision AND c.revision=?3
+                AND b.unit=h.unit AND b.contract IS a.revision AND coalesce(r.policy,c.revision)=?3
              WHERE h.scenario=?1 AND h.successor IS NULL
              ORDER BY c.revision,h.project,h.unit",
             )?
@@ -287,6 +289,7 @@ impl Settings {
                     "project":row.get::<_,String>(0)?,
                     "unit":row.get::<_,String>(1)?,
                     "revision":row.get::<_,i64>(2)?,
+                    "reassessed":row.get::<_,Option<i64>>(12)?,
                     "git":git,
                     "verification":verification,
                     "capacity_block":capacity_block,

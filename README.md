@@ -69,7 +69,7 @@ To see a blocked transfer in a fresh **switch** scenario, try **90** instead of 
 
 For a blocked handoff, **Retry preview** shows which provider would receive each request size at the current balances. For example, if the first two fallbacks have 10 and 40 points available, requests of 1–10 go to the first and 11–40 go to the second. A third provider with 30 available cannot receive a retry while those balances hold. The preview reserves nothing. A retry checks capacity again. Run **cargo test --locked --test configuration concurrent_git_retries** for a disposable four-provider fallback exercise.
 
-A blocked attempt leaves the checkpoint open. A changed base or policy revision prevents a new allocation. A completed handoff cannot be redirected. The label-only commands compare supplied values. Use the following exercise to check a real local artifact.
+A blocked attempt leaves the checkpoint open. A changed base blocks transfer. A changed policy requires reassessment. A completed handoff cannot be redirected. The label-only commands compare supplied values. Use the following exercise to check a real local artifact.
 
 ### Check a Git-backed handoff
 
@@ -99,6 +99,19 @@ Use a recent Git supporting **--no-lazy-fetch**. The check reads a local snapsho
 For a fresh run of the example, commit a copy of [grand-line.toml](grand-line.toml) at the fixture root. Replace **unit** with **builtin.config-v1** in the check's **name** field and in the approval command. Keep the project and unit identifiers unchanged.
 
 Both checkpoint and resume verify that this regular, non-executable file matches HEAD and the index, then apply the local configuration validator, including the 64 KiB limit, routing and reserve rules. The check never activates the file or runs repository code. The checkpoint's **verified** list contains only checks Grand Line computed. Unknown names under **builtin.** are rejected at approval.
+
+### Reassess a handoff after a policy change
+
+Review **config status** and **simulate pinned status** before approving a new route. For a pending Git checkpoint on contract 1 with active policy 2, run the following from the same workspace.
+
+```sh
+cargo run -- simulate pinned reassess-git atlas index fixture 1 2
+cargo run -- simulate pinned resume-git atlas index fixture finish 20
+```
+
+For the label exercise, use **cargo run -- simulate switch reassess atlas index base-1 2** before retrying the original resume command. Substitute the actual policy revision.
+
+Reassessment approves the active routing order for this handoff and lists providers after the source. It requires the source and at least one later provider. It spends no points. The original allocation keeps its policy and cost. Git reassessment and resume both inspect the pinned evidence. A further policy or contract change requires fresh approval. Run **cargo test --locked --test configuration reassessment** for isolated examples.
 
 ### Watch the scenario
 

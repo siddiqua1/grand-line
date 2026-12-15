@@ -33,7 +33,8 @@ function line(title, detail) {
 
 function drawPending(report, stale = false) {
   const pending = report.pending_handoffs.map(item => {
-    const changed = item.revision !== report.active_revision
+    const changed = (item.reassessed ?? item.revision) !== report.active_revision
+    const policy = item.reassessed ? item.revision + ' · Reassessed under policy ' + item.reassessed : item.revision
     const reasons = []
     if (changed) reasons.push('Policy changed · reassess before resuming')
     if (item.needs_evidence) reasons.push(item.contract ? 'Refresh evidence for contract ' + item.contract : 'Approve a contract and refresh evidence')
@@ -51,7 +52,7 @@ function drawPending(report, stale = false) {
         : ' · Verification history unavailable'
     }
     const row = line(item.project + ' / ' + item.unit,
-      (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + item.revision + ' · ' + action + history)
+      (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + policy + ' · ' + action + history)
     if (reasons.length) row.className = 'line warning'
     if (!stale && !changed && !item.needs_evidence && !item.inspection_failed && item.capacity_block?.routes.length) {
       const ranges = item.capacity_block.routes

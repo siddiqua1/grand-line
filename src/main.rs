@@ -71,6 +71,23 @@ fn simulate(args: &[String]) -> Outcome {
         [scenario, cmd, project, unit, repo, pending] if cmd == "checkpoint-git" => {
             db.checkpoint_git(scenario, project, unit, Path::new(repo), pending)?
         }
+        [scenario, cmd, project, unit, repo, contract, policy] if cmd == "reassess-git" => db
+            .reassess(
+                scenario,
+                project,
+                unit,
+                config::Base::Repository(Path::new(repo)),
+                Some(contract.parse()?),
+                policy.parse()?,
+            )?,
+        [scenario, cmd, project, unit, base, policy] if cmd == "reassess" => db.reassess(
+            scenario,
+            project,
+            unit,
+            config::Base::Label(base),
+            None,
+            policy.parse()?,
+        )?,
         [scenario, cmd, project, unit, repo, next, cost] if cmd == "resume-git" => db.resume(
             scenario,
             project,
@@ -109,7 +126,7 @@ fn simulate(args: &[String]) -> Outcome {
         )?,
         _ => {
             return Err(
-                "simulate <scenario> status | serve | approve-contract <project> <unit> <current-revision> <checks...> | claim <project> <unit> <role> <points> | checkpoint <project> <unit> <base> <evidence> <pending> | resume <project> <unit> <base> <successor> <points> | checkpoint-git <project> <unit> <repo> <pending> | resume-git <project> <unit> <repo> <successor> <points>"
+                "simulate <scenario> status | serve | approve-contract <project> <unit> <current-revision> <checks...> | claim <project> <unit> <role> <points> | checkpoint <project> <unit> <base> <evidence> <pending> | reassess <project> <unit> <base> <policy> | reassess-git <project> <unit> <repo> <contract> <policy> | resume <project> <unit> <base> <successor> <points> | checkpoint-git <project> <unit> <repo> <pending> | resume-git <project> <unit> <repo> <successor> <points>"
                     .into(),
             );
         }

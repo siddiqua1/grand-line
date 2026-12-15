@@ -447,7 +447,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let original = ws.simulate(&["status"]);
     assert_eq!(
         original["pending_handoffs"],
-        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"capacity_block":null,"verification":{"local":0,"reported":1}}])
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"capacity_block":null,"reassessed":null,"verification":{"local":0,"reported":1}}])
     );
     assert!(!original.to_string().contains(base));
     let mut bypass = RESUME;
@@ -912,4 +912,118 @@ fn legacy_fallback_replays_without_inventing_a_reason() {
     assert_eq!(replay["balances"], saved["balances"]);
     assert!(replay["decision"]["skipped"].is_null());
     assert!(replay["recent"][0]["skipped"].is_null());
+}
+
+#[test]
+fn reassessment_pins_policy_and_rechecks_git_without_repricing_the_claim() {
+    let ws = Workspace::fixture("reassess-git");
+    ws.simulate(&SAVE_GIT);
+    let approve = ["reassess-git", "atlas", "index", "fixture", "1", "2"];
+    assert!(!ws.simulation(&approve).output().unwrap().status.success());
+    let source =
+        include_str!("../grand-line.toml").replace("[\"codex\"]", "[\"opencode\", \"codex\"]");
+    fs::write(ws.0.join("routes.toml"), source).unwrap();
+    let staged = ws.config(&["stage", "routes.toml"]);
+    ws.config(&["activate", staged["ticket"].as_str().unwrap()]);
+    let start = ws.simulate(&["status"]);
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    let mut stale = approve;
+    stale[4] = "2";
+    assert!(!ws.simulation(&stale).output().unwrap().status.success());
+    ws.write_evidence("invalid");
+    assert!(!ws.simulation(&approve).output().unwrap().status.success());
+    ws.write_evidence(PASS);
+    let approved = ws.simulate(&approve);
+    assert_eq!(approved["routes"], serde_json::json!(["opencode", "codex"]));
+    assert_eq!(ws.simulate(&approve), approved);
+    let ready = ws.simulate(&["status"]);
+    assert_eq!(ready["balances"], start["balances"]);
+    assert_eq!(ready["pending_handoffs"][0]["revision"], 1);
+    assert_eq!(ready["pending_handoffs"][0]["reassessed"], 2);
+    ws.write_evidence("invalid");
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    ws.write_evidence(PASS);
+    let result = ws.simulate(&RESUME_GIT);
+    assert_eq!(result["decision"]["provider"], "opencode");
+    assert_eq!(result["decision"]["revision"], 2);
+    assert_eq!(ws.simulate(&["status"])["recent"][1]["revision"], 1);
+    assert!(!ws.simulation(&approve).output().unwrap().status.success());
+    ws.activate_example();
+    assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
+}
+
+#[test]
+fn reassessment_expires_on_policy_or_contract_change() {
+    let ws = Workspace::fixture("reassess-expiry");
+    ws.simulate(&SAVE_GIT);
+    ws.activate_example();
+    let mut approve = ["reassess-git", "atlas", "index", "fixture", "1", "2"];
+    ws.simulate(&approve);
+    ws.activate_example();
+    assert!(!ws.simulation(&approve).output().unwrap().status.success());
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    approve[5] = "3";
+    ws.simulate(&approve);
+    ws.simulate(&["approve-contract", "atlas", "index", "1", "unit"]);
+    ws.write_evidence(&PASS.replace("contract\":1", "contract\":2"));
+    ws.git(&["add", "grand-line-evidence.json"]);
+    ws.git(&["commit", "-m", "Refresh contract"]);
+    ws.simulate(&SAVE_GIT);
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    approve[4] = "2";
+    ws.simulate(&approve);
+    assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["revision"], 3);
+}
+
+#[test]
+fn label_reassessment_requires_a_later_route_and_preserves_new_shortfalls() {
+    let ws = Workspace::new("label-reassess");
+    ws.activate_example();
+    ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
+    ws.simulate(&SAVE);
+    let mut expensive = RESUME;
+    expensive[5] = "95";
+    ws.simulate(&expensive);
+    let no_fallback = include_str!("../grand-line.toml").replace("[\"codex\"]", "[]");
+    fs::write(ws.0.join("single.toml"), no_fallback).unwrap();
+    let staged = ws.config(&["stage", "single.toml"]);
+    ws.config(&["activate", staged["ticket"].as_str().unwrap()]);
+    let mut approve = ["reassess", "atlas", "index", "base-1", "2"];
+    assert!(!ws.simulation(&approve).output().unwrap().status.success());
+    ws.activate_example();
+    approve[4] = "3";
+    ws.simulate(&approve);
+    assert!(ws.simulate(&["status"])["pending_handoffs"][0]["capacity_block"].is_null());
+    ws.simulate(&expensive);
+    ws.simulate(&approve);
+    let report = ws.simulate(&["status"]);
+    assert_eq!(
+        report["pending_handoffs"][0]["capacity_block"]["routes"][0]["shortfall"],
+        15
+    );
+    assert_eq!(ws.simulate(&RESUME)["decision"]["revision"], 3);
 }
