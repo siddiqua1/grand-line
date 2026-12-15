@@ -27,3 +27,11 @@
 ## Second checkpoint · local decision
 
 The [local checkpoint exercise](../README.md#follow-a-real-local-checkpoint) now records a goal, accepts a CLI decision and verifies Git availability. A separate read-only loopback page polls the latest revision. The manual smoke test saw revisions 1 through 3 across separate processes, rejected a replayed approval, returned 403 on an unexpected Host and 404 for the snapshot on the simulation server. Eight Rust tests passed. This isolates the human decision from the fictional fleet. The next step is a shared event cursor and real operation state, then scoped worker execution.
+
+## Third checkpoint · reconnect and replay
+
+Run the local checkpoint exercise above. Keep the page open, stop the server, approve and verify from the CLI, then restart the server. The timeline shows the most recent eight transitions. The server response time is independent of the last verified Git probe. The page hides action hints while disconnected or catching up.
+
+The loopback smoke test retrieved revisions 2 and 3 after restarting from cursor 1. A repeat read returned no events, and a negative cursor returned HTTP 400. The replay test covered 40 revisions across bounded pages. A simulated client test checked stale hints and recovery. Gate results were nine Rust tests and one Node test passing. Physical browser reconnection remains unverified.
+
+This cursor applies to one append-only checkpoint database. Replacing the database with another at the same or higher revision requires reloading the page. There is no worker heartbeat yet. Next, connect a bounded disposable worker to the checkpoint flow, including timeout and interrupted-process recovery.

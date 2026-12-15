@@ -95,6 +95,29 @@ fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
         let snapshot;
         let (mime, body) = match request.url().split('?').next().unwrap_or("/") {
             "/" if live.is_some() => ("text/html", include_str!("../ui/live.html")),
+            "/live.js" if live.is_some() => ("text/javascript", include_str!("../ui/live.js")),
+            "/events" if live.is_some() => {
+                let after = match request.url().split_once('?') {
+                    None => None,
+                    Some((_, query)) => match query
+                        .strip_prefix("after=")
+                        .and_then(|s| s.parse::<i64>().ok())
+                        .filter(|n| *n >= 0)
+                    {
+                        Some(n) => Some(n),
+                        None => {
+                            let _ = request.respond(Response::empty(400));
+                            continue;
+                        }
+                    },
+                };
+                let Some(page) = live.as_ref().and_then(|db| db.page(after).ok()) else {
+                    let _ = request.respond(Response::empty(503));
+                    continue;
+                };
+                snapshot = serde_json::to_string(&page)?;
+                ("application/json", snapshot.as_str())
+            }
             "/snapshot" if live.is_some() => {
                 let Some(state) = live.as_ref().and_then(|db| db.latest().ok()) else {
                     let _ = request.respond(Response::empty(404));
@@ -112,7 +135,11 @@ fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
             }
         };
         let header = Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap();
-        let _ = request.respond(Response::from_string(body).with_header(header));
+        let _ = request.respond(
+            Response::from_string(body)
+                .with_header(header)
+                .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
+        );
     }
     Ok(())
 }

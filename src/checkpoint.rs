@@ -1,5 +1,5 @@
 //! One local approval exercise. Read-only clients never gain decision authority.
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use std::{error::Error, path::Path};
 
@@ -11,6 +11,22 @@ pub struct Snapshot {
     pub state: String,
     pub goal: String,
     pub observed_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Page {
+    pub events: Vec<Snapshot>,
+    pub head: i64,
+    pub reset: bool,
+}
+
+fn snapshot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Snapshot> {
+    Ok(Snapshot {
+        revision: row.get(0)?,
+        state: row.get(1)?,
+        goal: row.get(2)?,
+        observed_at: row.get(3)?,
+    })
 }
 
 pub struct Checkpoint(Connection);
@@ -30,54 +46,75 @@ impl Checkpoint {
         Ok(self.0.query_row(
             "SELECT revision,state,goal,observed_at FROM checkpoint ORDER BY revision DESC LIMIT 1",
             [],
-            |r| {
-                Ok(Snapshot {
-                    revision: r.get(0)?,
-                    state: r.get(1)?,
-                    goal: r.get(2)?,
-                    observed_at: r.get(3)?,
-                })
-            },
+            snapshot,
         )?)
+    }
+
+    /// New clients start with recent context. Existing clients can replay every missed revision.
+    pub fn page(&self, after: Option<i64>) -> Result<Page> {
+        let head: i64 = self.0.query_row(
+            "SELECT coalesce(max(revision),0) FROM checkpoint",
+            [],
+            |row| row.get(0),
+        )?;
+        let reset = after.is_none_or(|cursor| cursor > head);
+        let start = if reset {
+            (head - 8).max(0)
+        } else {
+            after.unwrap_or_default()
+        };
+        // Rows are append-only. The upper bound keeps a concurrent append in the next page.
+        let events = self
+            .0
+            .prepare(
+                "SELECT revision,state,goal,observed_at FROM checkpoint
+             WHERE revision > ?1 AND revision <= ?2 ORDER BY revision LIMIT 32",
+            )?
+            .query_map(params![start, head], snapshot)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(Page {
+            events,
+            head,
+            reset,
+        })
     }
 
     pub fn propose(&mut self, goal: &str) -> Result<Snapshot> {
         if goal.trim().is_empty() || goal.len() > 500 || goal.chars().any(char::is_control) {
             return Err("Use a single line goal of 1 to 500 bytes".into());
         }
-        self.0.execute(
-            "INSERT INTO checkpoint(state,goal) VALUES('Awaiting decision',?1)",
+        Ok(self.0.query_row(
+            "INSERT INTO checkpoint(state,goal) VALUES('Awaiting decision',?1)
+             RETURNING revision,state,goal,observed_at",
             [goal],
-        )?;
-        self.latest()
+            snapshot,
+        )?)
     }
 
     pub fn decide(&mut self, revision: i64, accept: bool) -> Result<Snapshot> {
-        let tx = self
-            .0
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let state = if accept {
             "Ready for probe"
         } else {
             "Declined"
         };
-        let rows = tx.execute(
-            "INSERT INTO checkpoint(state,goal)
-            SELECT ?1,goal FROM checkpoint WHERE state='Awaiting decision'
-            AND revision=?2 AND revision=(SELECT max(revision) FROM checkpoint)",
-            params![state, revision],
-        )?;
-        if rows != 1 {
-            return Err("Decision is stale or already resolved".into());
-        }
-        tx.commit()?;
-        self.latest()
+        Ok(self
+            .0
+            .query_row(
+                "INSERT INTO checkpoint(state,goal)
+             SELECT ?1,goal FROM checkpoint WHERE state='Awaiting decision'
+             AND revision=?2 AND revision=(SELECT max(revision) FROM checkpoint)
+             RETURNING revision,state,goal,observed_at",
+                params![state, revision],
+                snapshot,
+            )
+            .optional()?
+            .ok_or("Decision is stale or already resolved")?)
     }
 
     /// The probe is side-effect free. Discard its result if the goal changed.
     pub fn verify(&mut self, revision: i64) -> Result<Snapshot> {
-        let snapshot = self.latest()?;
-        if snapshot.state != "Ready for probe" || snapshot.revision != revision {
+        let current = self.latest()?;
+        if current.state != "Ready for probe" || current.revision != revision {
             return Err("Expected an approved revision".into());
         }
         let passed = std::process::Command::new("git")
@@ -90,18 +127,38 @@ impl Checkpoint {
         } else {
             "Git version probe failed"
         };
-        let rows=self.0.execute("INSERT INTO checkpoint(state,goal)
-            SELECT ?1,goal FROM checkpoint WHERE revision=?2 AND revision=(SELECT max(revision) FROM checkpoint)",params![state,revision])?;
-        if rows != 1 {
-            return Err("Goal changed while probing".into());
-        }
-        self.latest()
+        Ok(self.0.query_row(
+            "INSERT INTO checkpoint(state,goal)
+             SELECT ?1,goal FROM checkpoint WHERE revision=?2 AND revision=(SELECT max(revision) FROM checkpoint)
+             RETURNING revision,state,goal,observed_at",params![state,revision],snapshot
+        ).optional()?.ok_or("Goal changed while probing")?)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replay_is_bounded_and_exclusive() -> Result<()> {
+        let mut db = Checkpoint::open(Path::new(":memory:"))?;
+        assert!(db.page(None)?.events.is_empty());
+        for i in 1..=40 {
+            assert_eq!(db.propose("goal")?.revision, i);
+        }
+        let recent = db.page(None)?;
+        assert!(recent.reset);
+        assert_eq!(recent.events[0].revision, 33);
+        let first = db.page(Some(0))?;
+        assert_eq!(first.head, 40);
+        assert_eq!(first.events.len(), 32);
+        let rest = db.page(Some(first.events.last().unwrap().revision))?;
+        assert_eq!(rest.events.len(), 8);
+        assert_eq!(rest.events[0].revision, 33);
+        assert!(db.page(Some(40))?.events.is_empty());
+        assert!(db.page(Some(41))?.reset);
+        Ok(())
+    }
     #[test]
     fn replacement_invalidates_old_decisions_and_results() -> Result<()> {
         let mut db = Checkpoint::open(Path::new(":memory:"))?;
