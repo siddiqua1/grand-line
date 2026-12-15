@@ -1278,3 +1278,56 @@ fn walkthrough_decisions_survive_restart_and_reject_competing_answers() {
     assert_eq!(revised["projects"][1]["choice"], 1);
     assert!(!ws.0.join("grand-line-settings.sqlite").exists());
 }
+
+#[test]
+fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
+    use grand_line::config::Walkthrough;
+    use serde_json::json;
+    let ws = Workspace::new("walkthrough-checks");
+    let path = ws.0.join("demo.sqlite");
+    let mut db = Walkthrough::open(&path).unwrap();
+    let action = |project: &str, revision: i64, command: Value| {
+        serde_json::from_value(
+            json!({ "project": project, "revision": revision, "command": command }),
+        )
+        .unwrap()
+    };
+    for (i, (name, winning)) in [("Atlas", 1), ("Relay", 0), ("Prism", 1)]
+        .into_iter()
+        .enumerate()
+    {
+        let failed = db
+            .act(action(name, 1, json!({"choose":1-winning})))
+            .unwrap();
+        let result = &failed["projects"][i]["evidence"];
+        assert_eq!(result["passed"], false);
+        assert_eq!(
+            result["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|check| check["passed"] == false)
+                .count(),
+            1
+        );
+        let reopened = db.act(action(name, 2, json!("reopen"))).unwrap();
+        assert!(reopened["projects"][i]["evidence"].is_null());
+        let passed = db.act(action(name, 3, json!({"choose":winning}))).unwrap();
+        assert_eq!(passed["projects"][i]["evidence"]["passed"], true);
+        assert_eq!(passed["projects"][i]["decision_revision"], 4);
+    }
+    let paused = db.act(action("Atlas", 4, json!("pause"))).unwrap();
+    assert_eq!(paused["projects"][0]["decision_revision"], 4);
+    drop(db);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "UPDATE demo_evidence SET contract=0 WHERE project='Atlas';
+                        UPDATE demo_evidence SET result='{\"passed\":true}' WHERE project='Relay';",
+    )
+    .unwrap();
+    let mut db = Walkthrough::open(&path).unwrap();
+    let report = db.snapshot().unwrap();
+    assert!(report["projects"][0]["evidence"].is_null());
+    assert!(report["projects"][1]["evidence"].is_null());
+    assert_eq!(report["projects"][2]["evidence"]["passed"], true);
+}

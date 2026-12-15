@@ -6,9 +6,9 @@ A self-hosted workspace for one person directing a fleet of coding agents. Apach
 
 ## Run the local walkthrough
 
-Run **just walkthrough** (or **cargo run --locked -- walkthrough**) from this checkout and open [Grand Line](http://127.0.0.1:4783/). Pick Atlas, switch to Log Pose, inspect the sample evidence and choose an index. Stop with Ctrl+C, start again and refresh to confirm that your choice survived. Reopen the decision to try the alternative.
+Run **just walkthrough** (or **cargo run --locked -- walkthrough**) from this checkout and open [Grand Line](http://127.0.0.1:4783/). Pick Atlas, switch to Log Pose, inspect the sample evidence and choose Prefix index. The local sample check fails on “View”. Stop with Ctrl+C, start again and refresh to confirm that your choice survived. Reopen the decision and select Full text to pass both sample checks.
 
-The server listens on loopback. Local host readings are real. Projects, agent work and provider points are fictional. Only demo decisions and activity change in the dedicated `grand-line-walkthrough.sqlite` workspace. No harness starts. For an independent run, launch the compiled binary with the walkthrough argument from an empty directory.
+The server listens on loopback. Local host readings are real. Projects, agent work and provider points are fictional. Demo decisions, sample evidence and activity are saved in the dedicated `grand-line-walkthrough.sqlite` workspace. No harness starts. For an independent run, launch the compiled binary with the walkthrough argument from an empty directory.
 
 With Playwright and its Chromium installed, **just walkthrough-test** runs a disposable browser test on the same port. Stop the walkthrough first.
 

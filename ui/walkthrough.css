@@ -48,3 +48,8 @@ li,#capacity div{margin-top:14px}
 meter{display:block;width:100%;accent-color:var(--mint)}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}#host{margin-left:0}}
 @media(max-width:650px){nav,aside,.choices,.board{grid-template-columns:1fr}section,nav a{padding:14px}nav{gap:8px}nav a{display:grid;grid-template-columns:1fr auto;gap:2px}nav span{grid-column:1/-1;grid-row:2}main{padding-top:18px}header{gap:6px;align-items:flex-start;flex-direction:column}h1{font-size:1.4rem}}
+.muted{color:var(--muted)}
+.requirement,.results{margin-bottom:16px}
+.results{background:var(--bg);border-radius:12px;padding:16px}
+.results p{margin-top:10px}
+.passed{color:var(--mint)}

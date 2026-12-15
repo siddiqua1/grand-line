@@ -5,6 +5,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
 
+mod checks;
+
 const SCENARIO: &str = "walkthrough";
 const PROJECTS: [&str; 3] = ["Atlas", "Relay", "Prism"];
 
@@ -42,6 +44,11 @@ impl Walkthrough {
                id INTEGER PRIMARY KEY, project TEXT NOT NULL, revision INTEGER NOT NULL,
                event TEXT NOT NULL, choice INTEGER, observed_at INTEGER NOT NULL DEFAULT(unixepoch()),
                UNIQUE(project,revision)
+             );
+             CREATE TABLE IF NOT EXISTS demo_evidence(
+               project TEXT NOT NULL, decision INTEGER NOT NULL, choice INTEGER NOT NULL,
+               contract INTEGER NOT NULL, result TEXT NOT NULL,
+               PRIMARY KEY(project,decision)
              );"
         )?;
         if !tx.query_row("SELECT EXISTS(SELECT 1 FROM demo_project)", [], |r| {
@@ -90,6 +97,9 @@ impl Walkthrough {
             revision,
             command,
         } = action;
+        if !PROJECTS.contains(&project.as_str()) {
+            return Err("Unknown walkthrough project".into());
+        }
         let (paused, choice): (bool, Option<u8>) = tx.query_row(
             "SELECT paused,choice FROM demo_project WHERE project=?1 AND revision=?2",
             params![project, revision],
@@ -97,6 +107,18 @@ impl Walkthrough {
         )?;
         let (event, next_paused, next_choice) = match command {
             Command::Choose(index @ 0..=1) if !paused && choice.is_none() => {
+                let result = checks::run(&project, index);
+                tx.execute(
+                    "INSERT INTO demo_evidence(project,decision,choice,contract,result)
+                     VALUES(?1,?2,?3,?4,?5)",
+                    params![
+                        project,
+                        revision + 1,
+                        index,
+                        checks::CONTRACT,
+                        result.to_string()
+                    ],
+                )?;
                 ("chosen", false, Some(index))
             }
             Command::Reopen if !paused && choice.is_some() => ("reopened", false, None),
@@ -121,11 +143,31 @@ impl Walkthrough {
 fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
     let capacity = Settings::report(tx, SCENARIO, None)?;
     let projects = tx
-        .prepare_cached("SELECT project,revision,paused,choice FROM demo_project ORDER BY rowid")?
-        .query_map([], |row| {
+        .prepare_cached(
+            "SELECT p.project,p.revision,p.paused,p.choice,e.decision,e.result
+                 FROM demo_project p LEFT JOIN demo_evidence e
+                 ON e.project=p.project AND e.choice=p.choice AND e.contract=?1
+                 AND e.decision=(SELECT max(revision) FROM demo_activity
+                     WHERE project=p.project AND event='chosen')
+                 ORDER BY p.rowid",
+        )?
+        .query_map([checks::CONTRACT], |row| {
+            let name: String = row.get(0)?;
+            let choice: Option<u8> = row.get(3)?;
+            let stored: Option<String> = row.get(5)?;
+            let evidence = choice
+                .filter(|_| PROJECTS.contains(&name.as_str()))
+                .zip(stored)
+                .and_then(|(index, raw)| {
+                    let expected = checks::run(&name, index);
+                    serde_json::from_str::<Value>(&raw)
+                        .ok()
+                        .filter(|saved| saved == &expected)
+                });
             Ok(json!({
-                "name":row.get::<_,String>(0)?,"revision":row.get::<_,i64>(1)?,
-                "paused":row.get::<_,bool>(2)?,"choice":row.get::<_,Option<u8>>(3)?
+                "evidence":evidence,"decision_revision":row.get::<_,Option<i64>>(4)?,
+                "name":name,"revision":row.get::<_,i64>(1)?,
+                "paused":row.get::<_,bool>(2)?,"choice":choice
             }))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

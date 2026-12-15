@@ -227,3 +227,11 @@ Run **just walkthrough** and open [the local dashboard](http://127.0.0.1:4783/).
 Formatting, Clippy, deslop-please and **just check** passed with 55 Rust and two Node tests. **just walkthrough-test** passed in headless Chromium. It exercised a stale second tab, offline controls, restart, reopen and pause/resume, and checked for page overflow at 320, 390, 768, 1024 and 1440 pixels. No physical Android device was tested.
 
 The graph uses sample inputs and verification is pending. A saved choice records intent only. Next, run deterministic local checks tied to the answer and invalidate them on revision changes.
+
+## Twenty-eighth checkpoint · Decision evidence
+
+Choosing an option now runs two small Rust checks against fictional inputs. Atlas searches trail names, Relay calculates retry delays and Prism measures available preview width. Each card reports the outcome and the project shows the criterion and observation. Choose Prefix index on Atlas to see a failure, reopen it and choose Full text to see both cases pass.
+
+The decision, result and activity commit together. Evidence must match the chosen revision, option, current sample contract and recomputed result. Pause preserves the answer. Reopening clears current evidence. Older decisions without evidence require a fresh choice.
+
+Formatting, Clippy, deslop-please and **just check** passed with 56 Rust and two Node tests. The new Rust test covers all six options, invalidated criteria and damaged results. **just walkthrough-test** confirmed the failed check survived restart and disappeared after reopening, and both checks passed after choosing the alternative. These checks establish behavior on sample inputs only. Next, rank unresolved decisions and distinguish new changes from older activity.
