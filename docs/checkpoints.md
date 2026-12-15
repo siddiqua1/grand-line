@@ -481,3 +481,9 @@ Open **History** and switch on **Decisions only**. Rust selects up to ten choice
 At 320 pixels wide Chromium kept the selected evidence open after the activity rolled out of the five visible changes and returned focus to **Recent changes** on close. Filter tests covered no decisions, multiple pages, failed loads and retry, a newer choice arriving mid-review, and unchanged unread counts. A separate disposable Relay session showed r2 under r20002 with no horizontal overflow at 320×568 or 568×320. Small screens still require vertical scrolling for expanded evidence.
 
 Formatting, Clippy, deslop-please, **just check** (64 Rust and two Node tests), **just walkthrough-test** (19 Chromium and two recovery tests) and **just bench-history** passed. The final release run mixed 250 requests across ten readers. Filtered requests found r2 across 20,000 subsequent changes in one page. Overall p95 was 4.01 ms with zero measured server writes. Next, measure sustained resource use on the integrated build and verify that cross-tab changes cannot silently replace a pinned review.
+
+## Sixtieth checkpoint · Keep the current review on screen
+
+A delayed save for Atlas used to advance an open Relay review from failed r2 to passing r4 without warning. Following the active project's link from a default view could also advance the review. Both scenarios now preserve the earlier evidence and keep stale controls disabled. The save status names the project when it differs from the open review. **Review latest** still advances explicitly, as does manual **Refresh**.
+
+Both regressions failed before the fixes and passed afterward. Formatting, Clippy, deslop-please, **just check** (64 Rust and two Node tests) and **just walkthrough-test** (20 Chromium and two recovery cases) passed. The one-hour session test began on the preceding build. Next, compare early and late readings, including state recovery on restart.

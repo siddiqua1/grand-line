@@ -793,7 +793,9 @@ async function sync(payload, background = false) {
     }
     const saved = next.temporary ? 'Applied for this session. ' : 'Saved locally. '
     const message = conflict ? 'Action declined. Review the latest revision. ' : payload ? saved : ''
-    showState(next, background || !!savingView || savingReserve, message)
+    const switchedProject = payload?.project && payload.project !== review?.name
+    const preserveReview = background || !!savingView || savingReserve || switchedProject
+    showState(next, preserveReview, switchedProject ? payload.project + ' · ' + message : message)
     if (savingReserve && !conflict && !offline) loadReserve(saved + 'Reserve updated at policy r' + next.capacity.active_revision + '.')
   } catch {
     if (controller.signal.aborted) return
@@ -830,7 +832,7 @@ async function sync(payload, background = false) {
 window.addEventListener('hashchange', () => {
   if (!state) return
   renderFleet()
-  renderReview(selected())
+  if (review?.name !== selected().name) renderReview(selected())
   jumpTo('focus')
 })
 byId('reload').onclick = () => location.reload()
