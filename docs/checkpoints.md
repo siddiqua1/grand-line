@@ -23,3 +23,7 @@
 3. Prove process containment, timeouts, pause and reconciliation with a disposable local worker. Measure bounded writes and resident memory under ten simulated sessions.
 4. Add a small graph with dependency validation, addressed messages, reviewer evidence and a lighthouse. Add client continuity and mobile triage tests.
 5. Keep real model dispatch, remote control, production deployment, cross-machine consensus and durable knowledge exports gated until their safety and usability prerequisites are verified. Preserve decisions for owner review.
+
+## Second checkpoint · local decision
+
+The [local checkpoint exercise](../README.md#follow-a-real-local-checkpoint) now records a goal, accepts a CLI decision and verifies Git availability. A separate read-only loopback page polls the latest revision. The manual smoke test saw revisions 1 through 3 across separate processes, rejected a replayed approval, returned 403 on an unexpected Host and 404 for the snapshot on the simulation server. Eight Rust tests passed. This isolates the human decision from the fictional fleet. The next step is a shared event cursor and real operation state, then scoped worker execution.

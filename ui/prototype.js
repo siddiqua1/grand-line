@@ -27,6 +27,7 @@ const projects=[
 ].map(([name,area,goal,time,beat,...x],i)=>({name,area,goal,time,beat,evidence:x.slice(0,3),question:x[3],options:x.slice(4,6),why:x.slice(6,8),cost:x[8],add:x[9],del:x[10],step:x[11],i,logs:[],paused:false}))
 const names=['Fleet','Focus','Inbox'], keys='ABC'
 const settings=window.grandLine||{}, start={focus:'B',review:'C'}[settings.layout]||'A'
+let collapsed=false
 let v=Math.max(0,keys.indexOf(new URLSearchParams(location.search).get('variant')||start)), id=0, graph=v===1, reserve=settings.provider_reserves?.codex??18, paused=false, timer
 const current=()=>projects[id], pending=p=>p.question&&!p.answer, queue=()=>projects.filter(pending)
 const status=p=>paused||p.paused?'Paused':p.i===0&&pending(p)?'Stalled':p.i===3?'Verifying':'Running'
@@ -68,7 +69,7 @@ function coordinator(p){
 }
 function summary(p){return paused||p.paused?'Dispatch paused. Existing evidence is preserved.':p.answer?'Decision recorded · '+p.answer+'. Integration can proceed.':p.i===0?'Heartbeat is healthy, but progress stalled 48 minutes ago. Mira is waiting on your index choice.':p.evidence[2]+'. '+(pending(p)?p.cost:'Final verification is running.')}
 function VariantA(p){return `<div class="layout"><div>${fleet()}${board(p)}</div><div>${hud(p)}${resources()}${coordinator(p)}</div></div>`}
-function VariantB(p){return `<div class="focus"><aside>${projects.map(q=>btn('project:'+q.i,label(q),'identity '+(id===q.i?'selected':''))).join('')}</aside><div>${board(p)}${coordinator(p)}</div><div>${hud(p)}${resources()}</div></div>`}
+function VariantB(p){return `<div class="focus ${collapsed?"compact":""}"><aside>${btn("sidebar",icon(collapsed?"arrow":"back")+"<span class="+(collapsed?"sr":"caption")+">"+(collapsed?"Expand":"Collapse")+" projects</span>","soft")}${projects.map(q=>btn('project:'+q.i,label(q),'identity '+(id===q.i?'selected':''))).join('')}</aside><div>${board(p)}${coordinator(p)}</div><div>${hud(p)}${resources()}</div></div>`}
 function decision(p){
  return `<section><small class="Decision">${p.name} / REV 04 · ${p.i?'Direction':'Blocking'}</small><h1>${p.question}</h1><p>${p.goal}</p><p><b>Dependency</b> · ${p.cost}</p>${p.options.map((o,i)=>btn('choose:'+i,`<b>${o}${i?'':' · Recommended'}</b><span>${p.why[i]}</span>${icon('arrow')}`,'option')).join('')}</section>`
 }
@@ -99,6 +100,7 @@ document.onclick=e=>{
  switch(a){
  case 'close':return detail.close()
  case 'view':return switchTo(i)
+ case 'sidebar':collapsed=!collapsed;break
  case 'prev':return switchTo(v-1)
  case 'next':return switchTo(v+1)
  case 'project': id=i;break

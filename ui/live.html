@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grand Line · Local checkpoint</title><link rel="stylesheet" href="/prototype.css">
+<style>main{max-width:660px;margin:8vh auto;padding:20px}h1{margin:24px 0;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mint)}section{padding:24px}small{display:block;margin:14px 0}</style></head>
+<body><main><small>GRAND LINE &nbsp; / &nbsp; LOCAL CHECKPOINT &nbsp; · &nbsp; READ ONLY</small>
+<section><small id="rev"></small><h1 id="goal">Waiting for a local goal</h1><h2 id="phase"></h2>
+<p id="time"></p><p>This experiment checks whether Git can report its version. Passing this check says nothing about completion of the goal.</p>
+<pre id="next"></pre></section><small id="signal" role="status"></small></main>
+<script>
+const put=(id,value)=>document.getElementById(id).textContent=value
+async function update(){
+ try{
+ const response=await fetch('/snapshot',{cache:'no-store'})
+ if(!response.ok)throw Error()
+ const {revision,state,goal,observed_at}=await response.json()
+ put('rev','Revision '+revision);put('goal',goal);put('phase',state)
+ put('time','Last transition · '+new Date(observed_at*1000).toLocaleString())
+ const run='cargo run -- checkpoint '
+ put('next',state==='Awaiting decision'?run+'approve '+revision+'\n'+run+'decline '+revision:state==='Ready for probe'?run+'verify '+revision:'')
+ put('signal','Connected · checked '+new Date().toLocaleTimeString())
+ }catch{put('signal','Offline or no checkpoint · displayed evidence may be stale');put('next','')}
+ setTimeout(update,3000)
+}
+update()
+</script></body></html>

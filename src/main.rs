@@ -1,13 +1,29 @@
-use grand_line::{config, journal::Journal};
+use grand_line::{checkpoint::Checkpoint, config, journal::Journal};
 use std::{env, error::Error, path::Path, process::Command};
 use tiny_http::{Header, Response, Server};
 
 type Outcome = Result<(), Box<dyn Error + Send + Sync>>;
 
+const CHECKPOINT_HELP: &str = "checkpoint propose <goal> | serve | status | approve <revision> | decline <revision> | verify <revision>";
+
 fn main() -> Outcome {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("serve") => serve(args.get(1).map(String::as_str)),
+        Some("serve") => serve(args.get(1).map(String::as_str),None),
+        Some("checkpoint") => {
+            let mut db=Checkpoint::open(Path::new("grand-line-prototype.sqlite"))?;
+            let value=||args.get(2).ok_or("expected goal or revision");
+            let snapshot=match args.get(1).map(String::as_str) {
+                Some("serve")=>return serve(None,Some(db)),
+                Some("propose")=>db.propose(value()?)?,
+                Some("approve"|"decline")=>db.decide(value()?.parse()?,args[1]=="approve")?,
+                Some("verify")=>db.verify(value()?.parse()?)?,
+                Some("status")=>db.latest()?,
+                _=>return Err(CHECKPOINT_HELP.into())
+            };
+            println!("{}",serde_json::to_string(&snapshot)?);
+            Ok(())
+        },
         Some("usage") => {
             println!("{}", grand_line::usage::codex()?);
             Ok(())
@@ -31,7 +47,7 @@ fn main() -> Outcome {
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
         _ => Err(
-            "usage: grand-line serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
+            "usage: grand-line checkpoint | serve [source] | usage | demo [scratch.sqlite] | doctor | config <source>"
                 .into(),
         ),
     }
@@ -56,7 +72,7 @@ fn demo(path: &Path) -> Outcome {
     Ok(())
 }
 
-fn serve(source: Option<&str>) -> Outcome {
+fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
     let settings = source
         .map(config::preview)
         .transpose()?
@@ -68,7 +84,25 @@ fn serve(source: Option<&str>) -> Outcome {
     let server = Server::http("127.0.0.1:4783")?;
     println!("Grand Line prototype at http://127.0.0.1:4783/");
     for request in server.incoming_requests() {
+        if !request
+            .headers()
+            .iter()
+            .any(|h| h.field.equiv("Host") && h.value.as_str() == "127.0.0.1:4783")
+        {
+            let _ = request.respond(Response::empty(403));
+            continue;
+        }
+        let snapshot;
         let (mime, body) = match request.url().split('?').next().unwrap_or("/") {
+            "/" if live.is_some() => ("text/html", include_str!("../ui/live.html")),
+            "/snapshot" if live.is_some() => {
+                let Some(state) = live.as_ref().and_then(|db| db.latest().ok()) else {
+                    let _ = request.respond(Response::empty(404));
+                    continue;
+                };
+                snapshot = serde_json::to_string(&state)?;
+                ("application/json", snapshot.as_str())
+            }
             "/" | "/index.html" => ("text/html", index.as_str()),
             "/prototype.js" => ("text/javascript", include_str!("../ui/prototype.js")),
             "/prototype.css" => ("text/css", include_str!("../ui/prototype.css")),

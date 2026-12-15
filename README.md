@@ -40,3 +40,16 @@ just check
 Doctor probes installed executable versions. Usage starts the installed Codex app server over stdio for a read-only rate-limit query and prints numeric window data. It requires an existing login. Demo uses synthetic balances and a real Git version probe. Run one demo process at a time with a disposable database. The second run shows saved events without repeating the completed probe. No argument uses in-memory storage.
 
 Use a current Rust toolchain with Clippy and rustfmt, a C compiler for bundled SQLite, Git, Node.js, just and deslop-please for the full check.
+
+## Follow a real local checkpoint
+
+In one terminal run **cargo run -- checkpoint serve**. Open [the read-only checkpoint](http://127.0.0.1:4783/). Stop the simulated dashboard first because they share a port. Use another terminal in the same directory for the following steps.
+
+```sh
+cargo run -- checkpoint propose "Check Git availability"
+cargo run -- checkpoint status
+cargo run -- checkpoint approve 1
+cargo run -- checkpoint verify 2
+```
+
+Use the returned revision at each step. The example assumes a fresh database. A new proposal supersedes the old decision. Only the fixed Git version probe runs. The goal text is a label, never a command. The disposable database is grand-line-prototype.sqlite. Keep goals free of private information as any local process can see this preview.
