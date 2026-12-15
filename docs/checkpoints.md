@@ -91,3 +91,11 @@ This is a synthetic transfer between claims. No account was contacted. Reference
 Fixture tests rejected a new commit with an unchanged artifact, unstaged edits, staged changes hidden by restoring only the working file, a label-only bypass, failed or mismatched records, malformed JSON and oversized input. Rejection left the simulated balances unchanged. After restoring the artifact, a valid resume and replay charged once. The full gate passed 29 Rust tests and two Node tests.
 
 The pass record is self-reported. This verifies the identity of one artifact at inspection time, without locking the worktree or proving that a test actually ran. No live provider was contacted. Next, bind evidence to an approved contract revision and a deterministic gate definition so that changed acceptance criteria invalidate a prior pass.
+
+## Eleventh checkpoint · Revised acceptance checks
+
+[Try the updated Git exercise](../README.md#check-a-git-backed-handoff). The local operator approves a versioned set of required checks for a claimed unit. Changing it immediately blocks the pending handoff even when HEAD stays the same. The capacity page flags the required refresh. The simulator retains prior pins and accepts a replacement after fresh evidence matches the new revision.
+
+The unchanged-HEAD test preserved balances through rejection, refused partial evidence and resumed with both required checks. Separate tests rejected missing approval, duplicate checks, wrong scenarios and mismatched gate versions. Formatting, Clippy, deslop-please and the full check passed with 31 Rust tests and two Node tests.
+
+The CLI trusts the local operator and the recorded results. No provider or agent ran. Next, compute a deterministic check directly from a committed fixture and compare it with the submitted result without executing repository code.

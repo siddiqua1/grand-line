@@ -1,4 +1,6 @@
 //! Synthetic allocations with either label-only or Git-backed evidence.
+mod contract;
+pub(super) use contract::GATE;
 mod evidence;
 use super::{Claim, Decision, Result, Settings, balances, label, policy};
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
@@ -39,16 +41,22 @@ impl Settings {
                 evidence: &pin.evidence,
                 pending,
             },
+            Some(&pin.record),
         )
     }
     pub fn checkpoint(&mut self, scenario: &str, handoff: Handoff<'_>) -> Result<Value> {
         if handoff.base.starts_with("git:") {
             return Err("Use checkpoint-git for Git-backed evidence".into());
         }
-        self.save(scenario, handoff)
+        self.save(scenario, handoff, None)
     }
 
-    fn save(&mut self, scenario: &str, handoff: Handoff<'_>) -> Result<Value> {
+    fn save(
+        &mut self,
+        scenario: &str,
+        handoff: Handoff<'_>,
+        record: Option<&evidence::Record>,
+    ) -> Result<Value> {
         let Handoff {
             project,
             unit,
@@ -62,12 +70,23 @@ impl Settings {
         let tx = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let replacement = contract::bind(&tx, scenario, &handoff, record)?;
         let inserted = tx.execute(
             "INSERT INTO simulated_handoff(scenario,project,unit,base,evidence,pending)
              SELECT scenario,project,unit,?4,?5,?6 FROM simulated_claim
              WHERE scenario=?1 AND project=?2 AND unit=?3
-             ON CONFLICT(scenario,project,unit) DO NOTHING",
-            params![scenario, project, unit, base, evidence, pending],
+             ON CONFLICT(scenario,project,unit) DO UPDATE SET
+             base=excluded.base,evidence=excluded.evidence,pending=excluded.pending
+             WHERE ?7 AND simulated_handoff.successor IS NULL",
+            params![
+                scenario,
+                project,
+                unit,
+                base,
+                evidence,
+                pending,
+                replacement
+            ],
         )?;
         if inserted == 0 {
             let matches: bool = tx.query_row(
@@ -101,7 +120,7 @@ impl Settings {
             Base::Label(label) => (label, None),
             Base::Repository(repo) => {
                 pin = evidence::inspect(repo, project, unit)?;
-                (pin.base.as_str(), Some(pin.evidence.as_str()))
+                (pin.base.as_str(), Some(&pin))
             }
         };
         let tx = self
@@ -126,7 +145,7 @@ impl Settings {
             )
             .optional()?
             .ok_or("Missing checkpoint or base mismatch")?;
-        if observed.is_some_and(|blob| blob != evidence) {
+        if observed.is_some_and(|pin| pin.evidence != evidence) {
             return Err("Checkpoint evidence has changed".into());
         }
         let checkpoint = Handoff {
@@ -136,6 +155,7 @@ impl Settings {
             evidence: &evidence,
             pending: &pending,
         };
+        contract::verify(&tx, scenario, &checkpoint, observed.map(|pin| &pin.record))?;
         let (active, config) = policy(&tx)?;
         if let Some(existing) = &existing {
             if existing != successor {

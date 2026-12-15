@@ -72,16 +72,19 @@ A blocked attempt leaves the checkpoint open. A changed base or policy revision 
 Run **cargo test --locked --test configuration git_checkpoint** for a self-contained exercise. For manual use, prepare a trusted, disposable Git worktree in a separate directory called **fixture**. Commit a regular, non-executable file named **grand-line-evidence.json** at its root. Keep it under 4 KiB and use this record for the example.
 
 ```json
-{"project":"atlas","unit":"index","passed":true}
+{"scenario":"pinned","project":"atlas","unit":"index","contract":1,"gate":"all-checks-v1","checks":[{"name":"unit","passed":true}]}
 ```
 
 With the example configuration activated, run these from the Grand Line checkout.
 
 ```sh
 cargo run -- simulate pinned claim atlas index implementation 90
+cargo run -- simulate pinned approve-contract atlas index 0 unit
 cargo run -- simulate pinned checkpoint-git atlas index fixture integration
 cargo run -- simulate pinned resume-git atlas index fixture finish 20
 ```
+
+The local operator supplies the current contract revision (zero initially) and 1–16 distinct check names. The **all-checks-v1** gate requires exactly those checks to pass, in any order. To tighten the example before resume, run **cargo run -- simulate pinned approve-contract atlas index 1 unit integration**. This invalidates the earlier pass even on unchanged HEAD. Commit evidence for contract 2 with both passing checks and repeat the checkpoint. Older fixtures without a contract need an initial approval and a new evidence record.
 
 The checkpoint pins the HEAD commit and evidence blob. Resume checks the same commit and compares the artifact bytes against both the index and commit before allocating capacity. The dashboard shows the source unit and flags changed policy revisions. It omits the evidence and work details.
 

@@ -65,6 +65,9 @@ fn simulate(args: &[String]) -> Outcome {
     let mut db = config::Settings::open(Path::new(SETTINGS))?;
     let report = match args {
         [scenario, cmd] if cmd == "status" => db.simulate(scenario, None)?,
+        [scenario, cmd, project, unit, expected, checks @ ..] if cmd == "approve-contract" => {
+            db.approve_contract(scenario, project, unit, expected.parse()?, checks)?
+        }
         [scenario, cmd, project, unit, repo, pending] if cmd == "checkpoint-git" => {
             db.checkpoint_git(scenario, project, unit, Path::new(repo), pending)?
         }
@@ -106,7 +109,7 @@ fn simulate(args: &[String]) -> Outcome {
         )?,
         _ => {
             return Err(
-                "simulate <scenario> status | serve | claim <project> <unit> <role> <points> | checkpoint <project> <unit> <base> <evidence> <pending> | resume <project> <unit> <base> <successor> <points> | checkpoint-git <project> <unit> <repo> <pending> | resume-git <project> <unit> <repo> <successor> <points>"
+                "simulate <scenario> status | serve | approve-contract <project> <unit> <current-revision> <checks...> | claim <project> <unit> <role> <points> | checkpoint <project> <unit> <base> <evidence> <pending> | resume <project> <unit> <base> <successor> <points> | checkpoint-git <project> <unit> <repo> <pending> | resume-git <project> <unit> <repo> <successor> <points>"
                     .into(),
             );
         }

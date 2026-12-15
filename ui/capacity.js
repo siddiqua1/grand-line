@@ -36,10 +36,13 @@ function draw(report) {
   field('pools').replaceChildren(...Object.entries(report.balances).map(pool))
   const pending = report.pending_handoffs.map(item => {
     const changed = item.revision !== report.active_revision
-    const action = changed ? 'Policy changed · reassess before resuming' : 'Awaiting resume'
+    const reasons = []
+    if (changed) reasons.push('Policy changed · reassess before resuming')
+    if (item.needs_evidence) reasons.push(item.contract ? 'Refresh evidence for contract ' + item.contract : 'Approve a contract and refresh evidence')
+    const action = reasons.join(' · ') || 'Awaiting resume'
     const row = line(item.project + ' / ' + item.unit,
       (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + item.revision + ' · ' + action)
-    if (changed) row.className = 'line warning'
+    if (reasons.length) row.className = 'line warning'
     return row
   })
   field('pending').replaceChildren(...(pending.length ? pending : [node('p', 'No outstanding handoffs.')]))

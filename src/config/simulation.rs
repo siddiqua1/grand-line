@@ -243,17 +243,23 @@ impl Settings {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let pending = tx
             .prepare(
-                "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:'
+                "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:',
+                    a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2
              FROM simulated_handoff h JOIN simulated_claim c USING(scenario,project,unit)
+             LEFT JOIN simulated_contract a ON a.scenario=h.scenario AND a.project=h.project
+                AND a.unit=h.unit AND a.revision=(SELECT max(revision) FROM simulated_contract
+                    WHERE scenario=h.scenario AND project=h.project AND unit=h.unit)
              WHERE h.scenario=?1 AND h.successor IS NULL
              ORDER BY c.revision,h.project,h.unit",
             )?
-            .query_map([scenario], |row| {
+            .query_map(params![scenario, handoff::GATE], |row| {
                 Ok(json!({
                     "project":row.get::<_,String>(0)?,
                     "unit":row.get::<_,String>(1)?,
                     "revision":row.get::<_,i64>(2)?,
-                    "git":row.get::<_,bool>(3)?
+                    "git":row.get::<_,bool>(3)?,
+                    "contract":row.get::<_,Option<i64>>(4)?,
+                    "needs_evidence":row.get::<_,bool>(3)? && !row.get::<_,bool>(5)?
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

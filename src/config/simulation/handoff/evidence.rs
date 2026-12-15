@@ -13,13 +13,24 @@ const LIMIT: u64 = 4096;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
-    project: String,
-    unit: String,
+pub(super) struct Check {
+    pub name: String,
     passed: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Record {
+    pub scenario: String,
+    pub contract: i64,
+    pub gate: String,
+    pub checks: Vec<Check>,
+    project: String,
+    unit: String,
+}
+
 pub(super) struct Pin {
+    pub record: Record,
     pub base: String,
     pub evidence: String,
 }
@@ -87,7 +98,11 @@ pub(super) fn inspect(repo: &Path, project: &str, unit: &str) -> Result<Pin> {
         return Err("Evidence exceeds 4 KiB".into());
     }
     let record: Record = serde_json::from_slice(&bytes).map_err(|_| "Invalid evidence record")?;
-    if record.project != project || record.unit != unit || !record.passed {
+    if record.project != project
+        || record.unit != unit
+        || record.checks.is_empty()
+        || record.checks.iter().any(|check| !check.passed)
+    {
         return Err("Evidence must record a pass for the requested project and unit".into());
     }
     let blob = git(repo, &["hash-object", "--stdin"], Some(&bytes))?;
@@ -102,6 +117,7 @@ pub(super) fn inspect(repo: &Path, project: &str, unit: &str) -> Result<Pin> {
         return Err("HEAD changed during evidence inspection".into());
     }
     Ok(Pin {
+        record,
         base: format!("git:{head}"),
         evidence: blob,
     })

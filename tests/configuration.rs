@@ -355,7 +355,7 @@ fn blocked_resume_keeps_checkpoint_and_never_returns_to_source() {
     assert_eq!(result["decision"]["state"], "blocked");
 }
 
-const PASS: &str = r#"{"project":"atlas","unit":"index","passed":true}"#;
+const PASS: &str = r#"{"scenario":"trial","project":"atlas","unit":"index","contract":1,"gate":"all-checks-v1","checks":[{"name":"unit","passed":true}]}"#;
 const SAVE_GIT: [&str; 5] = ["checkpoint-git", "atlas", "index", "fixture", "integration"];
 const RESUME_GIT: [&str; 6] = ["resume-git", "atlas", "index", "fixture", "finish", "20"];
 
@@ -390,6 +390,12 @@ impl Workspace {
     }
 
     fn fixture(case: &str) -> Self {
+        let ws = Self::unapproved_fixture(case);
+        ws.simulate(&["approve-contract", "atlas", "index", "0", "unit"]);
+        ws
+    }
+
+    fn unapproved_fixture(case: &str) -> Self {
         let ws = Self::new(case);
         ws.activate_example();
         ws.simulate(&["claim", "atlas", "index", "implementation", "90"]);
@@ -415,7 +421,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let original = ws.simulate(&["status"]);
     assert_eq!(
         original["pending_handoffs"],
-        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true}])
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false}])
     );
     assert!(!original.to_string().contains(base));
     let mut bypass = RESUME;
@@ -474,6 +480,9 @@ fn committed_record_must_pass_and_match_the_claim() {
     let ws = Workspace::fixture("invalid-record");
     for record in [
         PASS.replace("true", "false"),
+        PASS.replace("trial", "other"),
+        PASS.replace("all-checks-v1", "other"),
+        PASS.replace("]}", r#",{"name":"unit","passed":true}]}"#),
         PASS.replace("atlas", "other"),
         PASS.replace("index", "other"),
         "private-marker".into(),
@@ -486,4 +495,68 @@ fn committed_record_must_pass_and_match_the_claim() {
         assert!(!rejected.status.success());
         assert!(!String::from_utf8_lossy(&rejected.stderr).contains("private-marker"));
     }
+}
+
+#[test]
+fn git_checkpoint_contract_change_blocks_unchanged_head_until_fresh_evidence() {
+    let ws = Workspace::fixture("contract-update");
+    assert!(!ws.simulation(&SAVE).output().unwrap().status.success());
+    ws.simulate(&SAVE_GIT);
+    let before = ws.simulate(&["status"]);
+    let update = [
+        "approve-contract",
+        "atlas",
+        "index",
+        "1",
+        "unit",
+        "integration",
+    ];
+    assert_eq!(ws.simulate(&update)["contract"], 2);
+    for args in [&update[..], &RESUME_GIT, &SAVE_GIT] {
+        assert!(!ws.simulation(args).output().unwrap().status.success());
+    }
+    let blocked = ws.simulate(&["status"]);
+    assert_eq!(blocked["balances"], before["balances"]);
+    assert_eq!(blocked["pending_handoffs"][0]["needs_evidence"], true);
+    let partial = PASS.replace("contract\":1", "contract\":2");
+    ws.write_evidence(&partial);
+    ws.git(&["add", "grand-line-evidence.json"]);
+    ws.git(&["commit", "-m", "Missing integration"]);
+    assert!(!ws.simulation(&SAVE_GIT).output().unwrap().status.success());
+    ws.write_evidence(&partial.replace("]}", r#",{"name":"integration","passed":true}]}"#));
+    ws.git(&["add", "grand-line-evidence.json"]);
+    ws.git(&["commit", "-m", "Both checks"]);
+    ws.simulate(&SAVE_GIT);
+    assert_eq!(
+        ws.simulate(&["status"])["pending_handoffs"][0]["needs_evidence"],
+        false
+    );
+    ws.simulate(&RESUME_GIT);
+    assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
+    assert!(
+        !ws.simulation(&["approve-contract", "atlas", "index", "2", "unit"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+}
+
+#[test]
+fn git_checkpoint_requires_separate_explicit_approval() {
+    let ws = Workspace::unapproved_fixture("unapproved");
+    for args in [
+        &["approve-contract", "atlas", "index", "0"][..],
+        &["approve-contract", "atlas", "index", "0", "unit", "unit"],
+        &["approve-contract", "atlas", "index", "0", "invalid/name"],
+        &SAVE_GIT,
+    ] {
+        assert!(!ws.simulation(args).output().unwrap().status.success());
+    }
+    assert_eq!(
+        ws.simulate(&["status"])["pending_handoffs"],
+        serde_json::json!([])
+    );
+    ws.simulate(&["approve-contract", "atlas", "index", "0", "unit"]);
+    ws.simulate(&SAVE_GIT);
 }
