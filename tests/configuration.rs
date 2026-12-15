@@ -1095,3 +1095,67 @@ fn reassessment_preview_is_read_only_and_tracks_reserves_and_missing_routes() {
         "Role has no active profile"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn doctor_cache_is_explicit_sanitized_and_expires_without_rerunning_tools() {
+    use std::os::unix::fs::PermissionsExt;
+    let ws = Workspace::new("doctor-cache");
+    ws.activate_example();
+    let doctor = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_grand-line"))
+            .current_dir(&ws.0)
+            .env("PATH", &ws.0)
+            .arg("doctor")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    for (name, code) in [("git", 0), ("agy", 0), ("codex", 1)] {
+        let path = ws.0.join(name);
+        fs::write(&path,format!("#!/bin/sh\n[ \"$1\" = --version ] || exit 2\necho private-probe-marker\necho x >> calls\nexit {code}\n")).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    assert!(doctor(&[]).status.success());
+    let before = ws.simulate(&["status"]);
+    assert_eq!(before["probes"]["codex"]["state"], "unknown");
+    let output = doctor(&["--save"]);
+    assert!(output.status.success());
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("private-probe-marker"));
+    let path = ws.0.join("grand-line-settings.sqlite");
+    let mut reader = grand_line::config::Settings::read_only(&path).unwrap();
+    let report = reader.simulate("trial", None).unwrap();
+    assert_eq!(report["probes"]["git"]["state"], "passed");
+    assert_eq!(report["probes"]["antigravity"]["state"], "passed");
+    assert_eq!(report["probes"]["codex"]["state"], "failed");
+    assert_eq!(report["probes"]["opencode"]["state"], "unavailable");
+    assert_eq!(report["balances"], before["balances"]);
+    assert!(
+        !fs::read(&path)
+            .unwrap()
+            .windows(b"private-probe-marker".len())
+            .any(|w| w == b"private-probe-marker")
+    );
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute(
+        "UPDATE cli_probe SET checked_at=unixepoch()-901 WHERE provider='antigravity'",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE cli_probe SET checked_at=unixepoch()+3600 WHERE provider='codex'",
+        [],
+    )
+    .unwrap();
+    let stale = reader.simulate("trial", None).unwrap();
+    for provider in ["antigravity", "codex"] {
+        assert_eq!(stale["probes"][provider]["state"], "stale");
+    }
+    assert_eq!(
+        fs::read_to_string(ws.0.join("calls"))
+            .unwrap()
+            .lines()
+            .count(),
+        6
+    );
+}

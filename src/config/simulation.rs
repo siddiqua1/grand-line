@@ -198,6 +198,7 @@ impl Settings {
 
         let (revision, config) = policy(&tx)?;
         let mut balances = balances(&tx, scenario, &config)?;
+        let probes = super::doctor::cached(&tx)?;
         let decision = match request {
             Some(claim) => {
                 Some(claim.apply(&tx, scenario, &config, revision, &mut balances, None)?)
@@ -319,7 +320,7 @@ impl Settings {
             .collect::<Result<Vec<_>>>()?;
         tx.commit()?;
         Ok(
-            json!({"simulation":scenario,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent,"pending_handoffs":pending}),
+            json!({"simulation":scenario,"probes":probes,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent,"pending_handoffs":pending}),
         )
     }
 }

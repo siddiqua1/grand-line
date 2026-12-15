@@ -163,3 +163,11 @@ The local CLI remains trusted and the dashboard is read-only. This workflow uses
 A read-only connection saw a second project consume 80 Codex points while the 20-point reserve stayed intact. Reviewing the preview left resume blocked until explicit approval. Tests covered a missing source, missing role, no later provider, successful approval and hiding the preview on a stale connection. Formatting, Clippy, deslop-please and the full check passed with 42 Rust tests and two Node tests.
 
 The preview neither reserves capacity nor checks the worktree. No live agents or providers ran. Next, connect the local workflow to machine readiness by showing cached native CLI probe results alongside the simulated provider balances, with explicit unknown and stale states.
+
+## Twentieth checkpoint · Cached CLI checks
+
+[Check local CLI availability](../README.md#check-local-cli-availability). The optional **doctor --save** command updates the workspace cache in one transaction. The capacity dashboard shows Git and configured provider checks with timestamps. Unknown, failed, unavailable, timed-out and stale results are distinct. Each command uses the existing supervisor with a five-second timeout.
+
+A disposable PATH fixture checked the agy mapping, failed and absent commands, suppressed output, unchanged balances and read-only refresh without process launches. Tests also covered expiry, future timestamps, disconnect and recovery. Formatting, Clippy, deslop-please and the full check passed with 43 Rust tests and two Node tests.
+
+The 15-minute expiry is a prototype default. Checks use trusted local executables. The fixture did not invoke real provider CLIs or test credentials. Next, show the same cached status in reassessment previews so that an unavailable fallback can be spotted before approval without changing simulated routing.

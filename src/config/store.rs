@@ -28,6 +28,9 @@ impl Settings {
                 can_undo INTEGER NOT NULL DEFAULT 0
              );
              INSERT OR IGNORE INTO settings(id) VALUES (1);
+             CREATE TABLE IF NOT EXISTS cli_probe(
+                provider TEXT PRIMARY KEY, checked_at INTEGER NOT NULL, outcome TEXT NOT NULL
+             );
              CREATE TABLE IF NOT EXISTS simulated_claim(
             scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
             role TEXT NOT NULL, provider TEXT NOT NULL,

@@ -115,6 +115,12 @@ For the label exercise, use **cargo run -- simulate switch reassess atlas index 
 
 Reassessment approves the active routing order for this handoff and lists providers after the source. It requires the source and at least one later provider. It spends no points. The original allocation keeps its policy and cost. Git reassessment and resume both inspect the pinned evidence. A further policy or contract change requires fresh approval. Run **cargo test --locked --test configuration reassessment** for isolated examples.
 
+### Check local CLI availability
+
+Run **cargo run -- doctor** for a one-time check or **cargo run -- doctor --save** to update the capacity dashboard in this workspace. Use a trusted PATH. Each of Git, Codex, agy (Antigravity), OpenCode, Claude and Pi receives only **--version** with a five-second timeout. The saved batch contains tool identifiers, a start timestamp and outcomes. Grand Line discards command output. Each saved batch replaces the previous one and is shared by scenarios in this workspace.
+
+The dashboard reads cached results on refresh. It marks missing checks unknown and treats future timestamps or checks at least 15 minutes old as stale. If the report disconnects, the dashboard marks displayed CLI results stale until refresh succeeds. A pass means the command exited successfully. Authentication, account limits and repository permissions remain unchecked. Probe results do not affect simulated routing.
+
 ### Watch the scenario
 
 Run **cargo run -- simulate morning serve** and open the [capacity dashboard](http://127.0.0.1:4783/). Stop other Grand Line servers on this port first. Issue claims from a second terminal in the same directory. Refresh manually or wait five seconds.

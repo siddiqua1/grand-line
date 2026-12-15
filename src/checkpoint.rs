@@ -43,11 +43,34 @@ const STOPPING: &str = "Git probe cancellation requested";
 const CANCELLED: &str = "Git probe cancelled";
 const UNKNOWN: &str = "Git probe outcome unknown";
 
-fn run_probe(
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Probe {
+    Passed,
+    Failed,
+    Unavailable,
+    Timeout,
+    Cancelled,
+    Unknown,
+}
+
+impl Probe {
+    fn git_state(self) -> &'static str {
+        match self {
+            Self::Passed => "Git version probe passed",
+            Self::Failed => "Git version probe failed",
+            Self::Unavailable => "Git probe could not start",
+            Self::Timeout => "Git probe timed out",
+            Self::Cancelled => CANCELLED,
+            Self::Unknown => UNKNOWN,
+        }
+    }
+}
+
+pub(crate) fn run_probe(
     command: &mut Command,
     limit: Duration,
     mut cancelled: impl FnMut() -> Result<bool>,
-) -> &'static str {
+) -> Probe {
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::process::CommandExt;
@@ -59,13 +82,13 @@ fn run_probe(
         .stderr(Stdio::null())
         .spawn()
     else {
-        return "Git probe could not start";
+        return Probe::Unavailable;
     };
     let started = Instant::now();
     let outcome = loop {
         match cancelled() {
-            Ok(true) => break Some(CANCELLED),
-            Err(_) => break Some(UNKNOWN),
+            Ok(true) => break Some(Probe::Cancelled),
+            Err(_) => break Some(Probe::Unknown),
             Ok(false) => {}
         }
         #[cfg(target_os = "linux")]
@@ -79,19 +102,19 @@ fn run_probe(
                 Ok(Some(_)) => break None,
                 Ok(None) => {}
                 Err(rustix::io::Errno::INTR) => {}
-                Err(rustix::io::Errno::CHILD) => return UNKNOWN,
-                Err(_) => break Some(UNKNOWN),
+                Err(rustix::io::Errno::CHILD) => return Probe::Unknown,
+                Err(_) => break Some(Probe::Unknown),
             }
         }
         #[cfg(not(target_os = "linux"))]
         match child.try_wait() {
             Ok(Some(status)) => return exit_state(status),
             Ok(None) => {}
-            Err(_) => break Some(UNKNOWN),
+            Err(_) => break Some(Probe::Unknown),
         }
         let remaining = limit.saturating_sub(started.elapsed());
         if remaining.is_zero() {
-            break Some("Git probe timed out");
+            break Some(Probe::Timeout);
         }
         thread::sleep(remaining.min(Duration::from_millis(40)));
     };
@@ -104,19 +127,19 @@ fn run_probe(
     let stopped = child.kill().is_ok();
     if !stopped {
         let _ = child.try_wait();
-        return UNKNOWN;
+        return Probe::Unknown;
     }
     match child.wait() {
         Ok(status) => outcome.unwrap_or_else(|| exit_state(status)),
-        Err(_) => UNKNOWN,
+        Err(_) => Probe::Unknown,
     }
 }
 
-fn exit_state(status: std::process::ExitStatus) -> &'static str {
+fn exit_state(status: std::process::ExitStatus) -> Probe {
     if status.success() {
-        "Git version probe passed"
+        Probe::Passed
     } else {
-        "Git version probe failed"
+        Probe::Failed
     }
 }
 
@@ -239,7 +262,8 @@ impl Checkpoint {
                 Command::new("git").arg("--version"),
                 Duration::from_secs(5),
                 || Ok(self.latest()?.revision != claim.revision),
-            );
+            )
+            .git_state();
             // Serialize a last-moment cancellation with publication of the result.
             let tx = rusqlite::Transaction::new_unchecked(
                 &self.0,
@@ -353,7 +377,7 @@ mod tests {
                 Duration::from_millis(50),
                 || Ok(false)
             ),
-            "Git probe timed out"
+            Probe::Timeout
         );
         assert!(before.elapsed() < Duration::from_secs(5));
     }
@@ -366,7 +390,7 @@ mod tests {
                 Duration::from_secs(1),
                 || Ok(false)
             ),
-            "Git probe could not start"
+            Probe::Unavailable
         );
     }
 

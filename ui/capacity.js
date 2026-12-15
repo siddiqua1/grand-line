@@ -6,7 +6,15 @@ function node(tag, text, style) {
   return element
 }
 
-function pool([provider, { used, reserved, available }]) {
+function probeLabel(probe, offline) {
+  if (offline) return 'CLI status stale · reconnect to refresh'
+  const labels = {passed: 'version check passed', failed: 'version check failed', unavailable: 'could not start', timeout: 'version check timed out', stale: 'check expired'}
+  const status = labels[probe?.state] || 'unknown'
+  const time = probe?.checked_at ? ' · ' + new Date(probe.checked_at * 1000).toLocaleString() : ''
+  return 'CLI ' + status + time
+}
+
+function pool([provider, { used, reserved, available }], probe, offline) {
   const card = node('section', null)
   const strip = node('div', null, 'strip')
   strip.setAttribute('aria-hidden', 'true')
@@ -19,6 +27,7 @@ function pool([provider, { used, reserved, available }]) {
   numbers.append(node('span', used + ' used'), node('span', reserved + ' reserved', 'warning'),
     node('span', available + ' available', 'free'))
   card.append(node('h3', provider), strip, numbers)
+  card.append(node('small', probeLabel(probe, offline), offline || probe?.state !== 'passed' ? 'warning' : ''))
   if (used + reserved > 100) {
     card.append(node('p', 'Earlier claims leave the reserve short by ' + (used + reserved - 100) + ' points.', 'warning'))
   }
@@ -77,9 +86,14 @@ function drawPending(report, stale = false) {
   field('pending').replaceChildren(...(pending.length ? pending : [node('p', 'No outstanding handoffs.')]))
 }
 
+function drawPools(report, offline = false) {
+  field('git').textContent = 'Git · ' + probeLabel(report.probes?.git, offline)
+  field('pools').replaceChildren(...Object.entries(report.balances).map(entry => pool(entry, report.probes?.[entry[0]], offline)))
+}
+
 function draw(report) {
   field('scenario').textContent = report.simulation
-  field('pools').replaceChildren(...Object.entries(report.balances).map(pool))
+  drawPools(report)
   drawPending(report)
   const projects = Object.entries(report.projects).map(([project, totals]) => {
     const detail = Object.entries(totals).map(([provider, points]) => provider + ' · ' + points).join('   /   ')
@@ -110,13 +124,20 @@ async function update() {
     const report = await response.json()
     const content = JSON.stringify(report)
     if (content !== last) draw(report)
-    else if (field('signal').className === 'stale') drawPending(report)
+    else if (field('signal').className === 'stale') {
+      drawPools(report)
+      drawPending(report)
+    }
     last = content
     field('stamp').textContent = 'Policy ' + report.active_revision + ' · Checked ' + new Date().toLocaleTimeString()
     field('signal').className = ''
     field('signal').textContent = 'Local simulation · read only'
   } catch {
-    if (last && field('signal').className !== 'stale') drawPending(JSON.parse(last), true)
+    if (last && field('signal').className !== 'stale') {
+      const previous = JSON.parse(last)
+      drawPools(previous, true)
+      drawPending(previous, true)
+    }
     field('signal').className = 'stale'
     field('signal').textContent = last ? 'Refresh failed · displayed balances may be stale' : 'Report unavailable · check the server and active settings'
     if (!last) field('scenario').textContent = 'Capacity simulation'

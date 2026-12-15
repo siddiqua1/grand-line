@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io::Read, process::Command};
 
+mod doctor;
+pub use doctor::doctor;
 mod simulation;
 mod store;
 pub use simulation::{Base, Claim, Handoff};

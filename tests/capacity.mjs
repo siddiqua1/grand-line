@@ -23,6 +23,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
         {provider: 'pi', available: 4, shortfall: 16, retry_min: null},
         {provider: 'opencode', available: 9, shortfall: 11, retry_min: 9}]}},
       {project: 'Atlas', unit: 'last', revision: 2, git: true, capacity_block: {requested: 10, routes: []}}],
+    probes: {git: {state: 'stale'}, codex: {state: 'passed', checked_at: 1700000000}},
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
     recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1,
@@ -40,6 +41,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
       return { ok: available, json: async () => report }
     }
   })
+  const cli = () => fields.pools.children[0].children[3].textContent
+  assert.match(cli(), /CLI version check passed/)
+  assert.match(fields.git.textContent, /check expired/)
   assert.equal(fields.scenario.textContent, '<test>')
   assert.match(fields.pools.children[0].children.at(-1).textContent, /short by 20/)
   assert.match(fields.recent.children[0].children[0].textContent, /Resumed from scan/)
@@ -74,11 +78,16 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   await tick()
   assert.match(fields.signal.textContent, /stale/)
   assert.equal(fields.projects.children[0], project)
+  assert.match(cli(), /status stale/)
   assert.equal(policyPreview(), undefined)
   assert.match(fields.pending.children[0].children[1].textContent, /refresh to review/)
   assert.equal(preview(), undefined)
   available = true
   await tick()
+  assert.match(cli(), /version check passed/)
+  report.probes.codex = {state: 'unknown'}
+  await tick()
+  assert.match(cli(), /CLI unknown/)
   assert.match(preview(), /1–8 → codex/)
   assert.match(policyPreview(), /Policy 2 preview/)
   report.pending_handoffs[0].policy_preview.blocker = 'Source route is absent from the approved policy'

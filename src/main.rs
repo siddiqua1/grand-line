@@ -34,12 +34,13 @@ fn main() -> Outcome {
         Some("simulate") => simulate(&args[1..]),
         Some("config") => configuration(&args[1..]),
         Some("doctor") => {
-            for cli in ["git", "codex", "agy", "opencode", "claude", "pi"] {
-                let ok = Command::new(cli)
-                    .arg("--version")
-                    .output()
-                    .is_ok_and(|out| out.status.success());
-                println!("{cli}  {}", if ok { "executable" } else { "unavailable" });
+            let save = match &args[1..] {
+                [] => None,
+                [flag] if flag == "--save" => Some(Path::new(SETTINGS)),
+                _ => return Err("doctor [--save]".into()),
+            };
+            for (cli, state) in config::doctor(save)? {
+                println!("{cli}  {state}");
             }
             Ok(())
         }
