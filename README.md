@@ -20,6 +20,8 @@ Relay missed the delivery deadline after the 25-second outage. The two-minute re
 
 </details>
 
+If port 4783 is busy, run **just catch-up 0** and open the printed address. On restart pass the port it printed, for example **just catch-up 50123**, to reconnect the original tab. A new port uses the same local database but has separate browser session storage.
+
 The exercise saves to `grand-line-catch-up.sqlite` in the working directory and resumes on restart. To repeat from scratch, run the compiled binary with **walkthrough --catch-up** from another empty directory. The standard walkthrough below uses a separate file.
 
 ## Run the local walkthrough

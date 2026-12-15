@@ -43,7 +43,12 @@ pub fn run(args: &[String]) -> Outcome {
     }
     let (mode, port) = options(args)?;
     let server = Server::http((std::net::Ipv4Addr::LOCALHOST, port)).map_err(|error| {
-        format!("Cannot listen on 127.0.0.1:{port} ({error}). Try walkthrough --port 0.")
+        let option = match mode {
+            Mode::Saved => "",
+            Mode::CatchUp => " --catch-up",
+            Mode::Scratch => " --scratch",
+        };
+        format!("Cannot listen on 127.0.0.1:{port} ({error}). Try walkthrough{option} --port 0.")
     })?;
     let host = server
         .server_addr()

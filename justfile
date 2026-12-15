@@ -29,14 +29,14 @@ prototype:
 bench-poll:
     cargo test --locked --release --bin grand-line polling_leaves_populated_workspace_unchanged -- --nocapture
 
-walkthrough:
-    cargo run --locked -- walkthrough
+walkthrough port="4783":
+    cargo run --locked -- walkthrough --port {{quote(port)}}
 
-catch-up:
-    cargo run --locked -- walkthrough --catch-up
+catch-up port="4783":
+    cargo run --locked -- walkthrough --catch-up --port {{quote(port)}}
 
-walkthrough-scratch:
-    cargo run --locked -- walkthrough --scratch
+walkthrough-scratch port="4783":
+    cargo run --locked -- walkthrough --scratch --port {{quote(port)}}
 
 walkthrough-test:
     cargo build --locked --target-dir target

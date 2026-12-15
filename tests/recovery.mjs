@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import { resolve } from 'node:path'
@@ -146,4 +146,22 @@ test('conditional polling invalidates on local and external commits and server r
   assert.equal(restored.workspace, initial.workspace)
   assert.deepEqual(restored.projects, modified.projects)
   assert.notEqual(restored.version, modified.version)
+})
+
+test('retry guidance keeps the selected mode when the port is busy', async t => {
+  const {cwd,start} = walkthroughServer(t, 'debug')
+  const {origin} = await start(cwd, '--catch-up')
+  const before = await snapshot(origin)
+  for (const mode of [[], ['--catch-up'], ['--scratch']]) {
+    const command = ['walkthrough', ...mode, '--port']
+    const blocked = spawnSync(resolve('target', 'debug', 'grand-line'), [...command, new URL(origin).port],
+      {cwd, encoding:'utf8', timeout:3000})
+    assert.ok(blocked.status > 0)
+    assert.ok(blocked.stderr.includes([...command, '0'].join(' ')), blocked.stderr)
+  }
+  const alternate = walkthroughServer(t, 'debug')
+  const second = await alternate.start(cwd, '--catch-up')
+  assert.notEqual(second.origin, origin)
+  assert.deepEqual(await snapshot(second.origin), before)
+  await alternate.stop()
 })
