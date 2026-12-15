@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io::Read, process::Command};
 
+mod store;
+pub use store::Settings;
+
 const LIMIT: usize = 65536;
 
 #[derive(Deserialize, Serialize)]
@@ -63,6 +66,10 @@ fn validate(bytes: &[u8]) -> Result<String, String> {
     }
     let input = std::str::from_utf8(bytes).map_err(|_| "expected UTF-8 configuration")?;
     let config: Config = toml::from_str(input).map_err(|_| "invalid Grand Line configuration")?;
+    render(&config)
+}
+
+fn render(config: &Config) -> Result<String, String> {
     if config.profiles.is_empty() {
         return Err("expected at least one profile".into());
     }
@@ -73,7 +80,7 @@ fn validate(bytes: &[u8]) -> Result<String, String> {
     {
         return Err("provider reserves must be percentages from 0 to 100".into());
     }
-    serde_json::to_string_pretty(&config).map_err(|_| "cannot render preview".into())
+    serde_json::to_string_pretty(config).map_err(|_| "cannot render preview".into())
 }
 
 fn github_url(pin: &str) -> Result<String, String> {

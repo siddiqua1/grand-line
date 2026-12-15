@@ -4,6 +4,7 @@ use tiny_http::{Header, Response, Server};
 
 type Outcome = Result<(), Box<dyn Error + Send + Sync>>;
 
+const SETTINGS: &str = "grand-line-settings.sqlite";
 const CHECKPOINT_HELP: &str = "checkpoint propose <goal> | serve | status | approve <revision> | decline <revision> | verify <revision> | cancel <revision> | recover <revision>";
 
 fn main() -> Outcome {
@@ -30,13 +31,7 @@ fn main() -> Outcome {
             println!("{}", grand_line::usage::codex()?);
             Ok(())
         }
-        Some("config") => {
-            println!(
-                "{}",
-                config::preview(args.get(1).ok_or("expected a source")?)?
-            );
-            Ok(())
-        }
+        Some("config") => configuration(&args[1..]),
         Some("doctor") => {
             for cli in ["git", "codex", "agy", "opencode", "claude", "pi"] {
                 let ok = Command::new(cli)
@@ -53,6 +48,26 @@ fn main() -> Outcome {
                 .into(),
         ),
     }
+}
+
+fn configuration(args: &[String]) -> Outcome {
+    let open = || config::Settings::open(Path::new(SETTINGS));
+    let status = match args {
+        [cmd] if cmd == "status" => open()?.status()?,
+        [cmd, source] if cmd == "stage" => open()?.stage(source)?,
+        [cmd, ticket] if cmd == "activate" => open()?.activate(ticket)?,
+        [cmd, revision] if cmd == "rollback" => open()?.rollback(revision.parse()?)?,
+        [source] => {
+            println!("{}", config::preview(source)?);
+            return Ok(());
+        }
+        _ => return Err(
+            "config <source> | stage <source> | status | activate <ticket> | rollback <revision>"
+                .into(),
+        ),
+    };
+    println!("{}", serde_json::to_string_pretty(&status)?);
+    Ok(())
 }
 
 fn demo(path: &Path) -> Outcome {
@@ -75,10 +90,13 @@ fn demo(path: &Path) -> Outcome {
 }
 
 fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
-    let settings = source
-        .map(config::preview)
-        .transpose()?
-        .unwrap_or_else(|| "{}".into());
+    let settings = match source {
+        Some(source) => config::preview(source)?,
+        None if live.is_none() && Path::new(SETTINGS).try_exists()? => {
+            config::Settings::open(Path::new(SETTINGS))?.active()?
+        }
+        None => "{}".into(),
+    };
     let index = include_str!("../ui/index.html").replace(
         "<head>",
         &format!("<head><script>window.grandLine={settings}</script>"),

@@ -10,20 +10,30 @@ Open **ui/index.html** from a local checkout, or run **just prototype** and open
 
 ## Configure from GitHub
 
-Start from [grand-line.toml](grand-line.toml) at the root of a public configuration repo. Pin a full commit. Preview the validated values first, then pass the same source to the server. Requires curl for remote sources. Use a local file for offline operation.
+Start from [grand-line.toml](grand-line.toml) at the root of a public configuration repo. Pin a full commit. Stage a validated snapshot, review it and activate it locally. Requires curl for remote sources. Use a local file for offline operation.
 
 ```sh
-cargo run -- config grand-line.toml
-cargo run -- serve grand-line.toml
+cargo run -- config stage grand-line.toml
+cargo run -- config status
 ```
 
-Try the published example with the following commands.
+Alternatively, stage the published example directly from GitHub.
 
 ```sh
 source_ref=github:siddiqua1/grand-line@e1c38a38ce1d856a5d095b6db14005ffc3cc36c0
-cargo run -- config "$source_ref"
-cargo run -- serve "$source_ref"
+cargo run -- config stage "$source_ref"
 ```
+
+Compare **pending** with **active**. To accept the pending settings, replace TICKET with the value from that preview. Activation consumes the ticket without reading the source again. Staging a different valid preview invalidates the old ticket.
+
+```sh
+cargo run -- config activate TICKET
+cargo run -- serve
+```
+
+To undo the last activation, inspect **config status**, then run **cargo run -- config rollback REVISION** using the current revision. The first rollback restores built-in defaults if there was no prior configuration. Rollback clears any pending preview. Restart the server after changing settings.
+
+The current directory holds one active snapshot, one pending preview and one undo slot in **grand-line-settings.sqlite**. The original file and source address are never stored. **config SOURCE** still previews without saving. **serve SOURCE** uses a temporary override for one server run. Opening the HTML directly uses built-in defaults.
 
 The UI applies the initial layout (focus opens Focus, review opens Inbox, others open Fleet) and Codex reserve. Role mappings are preview-only. Source data never runs as code. The server binds to loopback. Keep it private.
 

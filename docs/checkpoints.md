@@ -51,3 +51,11 @@ The local CLI accepts a revision-bound cancellation request. The live timeline s
 Two Linux integration fixtures launched a disposable Git stand-in with a sleeping child. The child stopped both on cancellation and after normal parent exit. Tests also covered stale requests, interrupted cancellation, replacement blocking and refusal to reuse an approval. The full gate passed 16 Rust tests and one Node test.
 
 This is process-group cleanup with a live supervisor. A detached process or a supervisor crash can still leave work running. Non-Linux targets retain direct-child cleanup and were not tested here. Keep general commands disabled. Next, test an independent lifetime guard for supervisor death or advance the configuration and provider reservation workflow while containment remains gated.
+
+## Sixth checkpoint · configuration activation and rollback
+
+Try [configuration onboarding](../README.md#configure-from-github). Stage a local file or a pinned public GitHub revision, inspect the proposed settings alongside the current snapshot and activate by preview ticket. The next dashboard start reads validated settings from local SQLite. A one-run override leaves the active settings intact. A revision-checked rollback restores the previous snapshot or defaults.
+
+Three CLI tests covered source removal, invalid input, stale tickets, replay, stale revisions and rollback. Five loopback starts verified the embedded settings before activation, after changing the source and activating the reviewed snapshot, with a temporary override, after removing that override and after rollback. No live provider was contacted. The local configuration path was exercised in this pass. The previously tested pinned fetch uses the same validator.
+
+The UI still uses simulated provider balances. Profile mappings are stored but do not dispatch agents. Next, apply the configured reserves to a shared synthetic capacity ledger and test concurrent claims, role routing and fallback without live spending.
