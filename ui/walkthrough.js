@@ -322,12 +322,45 @@ function renderReview(project) {
   focus.append(detail, routing, toggle, tasks)
   updateControls()
 }
+const unresolved = new Map()
+function recoveryMessage(project, submission) {
+  const {command, revision} = submission
+  if (command === 'seen') {
+    const read = project.revision - project.unread >= revision
+    return read ? 'The reading position covers r' + revision + '.' : 'The reading position still precedes r' + revision + '.'
+  }
+  if (project.revision === revision) return 'No change recorded since r' + revision + '.'
+  const event = state.activity.find(row => row.project === project.name && row.revision === revision + 1)
+  if (!event) return 'Check History for r' + (revision + 1) + '.'
+  const label = eventLabel(project.name, event.event, event.choice)
+  const expected = typeof command === 'object'
+    ? event.event === 'chosen' && command.choose === event.choice
+    : event.event === {pause:'paused', resume:'resumed', reopen:'reopened'}[command]
+  return 'History shows “' + label + '” at r' + event.revision + '. ' +
+    (expected ? 'This matches your request.' : 'A different action was recorded.')
+}
 function updateControls() {
   const stale = review && (review.name !== selected().name || review.revision !== selected().revision)
   const activeAction = document.activeElement.matches('[data-action]')
-  byId('notice').hidden = !stale
-  if (stale) byId('reason').textContent = review.name + ' changed to r' + selected().revision + '. You’re viewing r' + review.revision + '.'
-  byId('latest').disabled = offline || busy
+  const current = review && selected()
+  const submission = review && unresolved.get(review.name)
+  const switched = !byId('reload').hidden
+  const notice = byId('notice')
+  const latest = byId('latest')
+  notice.hidden = !review || !(offline || stale || submission)
+  if (!notice.hidden) {
+    const parts = []
+    if (switched) parts.push('The workspace changed. These controls belong to the previous walkthrough.')
+    else if (offline) parts.push(submission ? 'Save unconfirmed. Nothing was retried.' : 'Connection lost. The displayed state may be old.')
+    else {
+      if (submission) parts.push(recoveryMessage(current, submission))
+      if (stale) parts.push(review.name + ' changed to r' + current.revision + '. You’re viewing r' + review.revision + '.')
+    }
+    const reason = parts.join(' ')
+    if (byId('reason').textContent !== reason) byId('reason').textContent = reason
+    latest.textContent = switched ? 'Open current workspace' : offline ? 'Check connection' : stale ? 'Review latest' : 'Dismiss'
+    latest.disabled = busy
+  }
   for (const control of document.querySelectorAll('[data-action]')) {
     control.disabled = offline || busy || stale
   }
@@ -366,7 +399,6 @@ function renderHost() {
 byId('host').onclick = () => byId('metrics').showModal()
 byId('close-metrics').onclick = () => byId('metrics').close()
 let poll
-let unconfirmed
 function showState(next, background, message) {
   if (state && state.workspace !== next.workspace) {
     offline = true
@@ -393,14 +425,14 @@ function showState(next, background, message) {
     if (focused) byId('focus').focus({preventScroll: true})
   }
   if (changed || recovered || !background) {
-    if (unconfirmed) {
-      message = 'Check ' + unconfirmed + ' history for the last action. No retry was sent. '
-      unconfirmed = null
-    }
-    const waiting = state.projects.filter(p => !p.paused && p.choice === null).length
-    const reviewCount = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
-    byId('status').textContent = message + waiting + ' awaiting a decision · ' + reviewCount + ' for review'
+    renderStatus(message)
   }
+}
+function renderStatus(message = '') {
+  const waiting = state.projects.filter(p => !p.paused && p.choice === null).length
+  const reviewCount = state.projects.filter(p => !p.paused && p.choice !== null && !p.evidence?.passed).length
+  const reminder = unresolved.size ? 'Check ' + [...unresolved.keys()].join(', ') + ' for the last action. No retry was sent. ' : ''
+  byId('status').textContent = message + reminder + waiting + ' awaiting a decision · ' + reviewCount + ' for review'
 }
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return
@@ -421,13 +453,14 @@ async function sync(payload, background = false) {
     if (!reply.ok) throw Error()
     const next = await reply.json()
     if (controller.signal.aborted) return
+    if (payload && next.workspace === payload.workspace) unresolved.delete(payload.project)
     showState(next, background, conflict ? 'Action declined. Review the latest revision. ' : payload ? (next.temporary ? 'Applied for this session. ' : 'Saved locally. ') : '')
   } catch {
     if (controller.signal.aborted) return
     offline = true
-    if (payload) unconfirmed = payload.project
-    byId('status').textContent = unconfirmed
-      ? 'Could not confirm the action on ' + unconfirmed + '. No retry was sent.'
+    if (payload) unresolved.set(payload.project, payload)
+    byId('status').textContent = payload
+      ? 'Could not confirm the action on ' + payload.project + '. No retry was sent.'
       : 'Could not confirm local state. Refresh before acting.'
     renderHost()
   } finally {
@@ -435,10 +468,13 @@ async function sync(payload, background = false) {
     else {
       busy = false
       byId('refresh').disabled = false
-      if (payload) byId('focus').focus({preventScroll: true})
     }
     renderFreshness()
     updateControls()
+    if (payload && payload.project === review?.name) {
+      if (offline) jumpTo('focus')
+      else byId('focus').focus({preventScroll: true})
+    }
   }
 }
 window.addEventListener('hashchange', () => {
@@ -448,7 +484,13 @@ window.addEventListener('hashchange', () => {
   jumpTo('focus')
 })
 byId('reload').onclick = () => location.reload()
-byId('latest').onclick = () => { renderReview(selected()); jumpTo('focus') }
+byId('latest').onclick = () => {
+  if (!byId('reload').hidden) return location.reload()
+  if (offline) return sync()
+  if (unresolved.delete(review.name)) renderStatus()
+  renderReview(selected())
+  jumpTo('focus')
+}
 function jumpTo(id) {
   const target = byId(id)
   target.focus({preventScroll: true})

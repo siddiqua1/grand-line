@@ -341,3 +341,11 @@ An unavailable workspace write used to return the same HTTP conflict as a stale 
 Formatting, Clippy, deslop-please and **just check** passed with 59 Rust and two Node tests. The new Rust test starts two independent SQLite writers together and verifies the one surviving answer and evidence. **just walkthrough-test** passed both Chromium and process recovery tests. A separate reader held the old snapshot while a pending writer blocked new readers. Killing the test server then restarting restored the original snapshot. After two competing HTTP answers another kill and restart retained one answer, one check record and the same provider allocations. SQLite integrity checks passed. Chromium dropped a successful response and confirmed only one submission reached the server.
 
 This covers process interruption in the local rollback journal configuration. Power failure, filesystem damage and remote operations remain untested. Next, strengthen recovery guidance when diagnostics are needed on a narrow screen.
+
+## Forty-second checkpoint · Recovery at the decision
+
+In a 320-pixel Chromium viewport, the lost-response warning originally sat 492 pixels above the visible area while the affected project stayed in view. The project now shows the warning and a connection check alongside its controls. After reconnection the dashboard compares the request with the next recorded revision, or checks the reading position for a read acknowledgement. If the event is outside the recent feed, it points to the relevant history revision.
+
+Formatting, Clippy, deslop-please and **just check** passed with 59 Rust and two Node tests. **just walkthrough-test** passed the phone and process recovery cases. Chromium verified the warning was on screen, a matching resume, a request that never arrived, a different winner, a saved reading position and exactly four submissions for four clicks.
+
+A matching result shows the requested state was recorded. It cannot attribute identical choices to a particular tab. Pending comparisons live in the current page and disappear on reload. The underlying project history survives in saved mode. Next, verify a returning user can restore a preferred Board or Log Pose layout across browsers without storing UI changes on every poll.
