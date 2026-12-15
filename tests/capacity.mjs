@@ -77,6 +77,15 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   const policyPreview = () => fields.pending.children[0].children[2]?.textContent
   assert.match(policyPreview(), /Contract 4 · Policy 2 preview.*implementation after antigravity.*opencode.*100 available.*→ codex.*0 available, 50 reserved/)
   assert.match(policyPreview(), /opencode.*CLI could not start.*codex.*CLI version check passed/)
+  const summary = () => fields['handoff-summary'].textContent
+  assert.equal(summary(), '6 pending · 5 flagged · 1 awaiting resume')
+  fields.attention.checked = true
+  fields.attention.onchange()
+  assert.equal(fields.pending.children.length, 5)
+  assert.ok(fields.pending.children.every(row => row.className.includes('warning')))
+  fields.attention.checked = false
+  fields.attention.onchange()
+  assert.equal(fields.pending.children.length, 6)
   const project = fields.projects.children[0]
   assert.equal(fields.cpu.textContent, 'CPU unavailable')
   assert.equal(fields.memory.textContent, 'RAM 2.0 GiB available')
@@ -94,6 +103,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   available = false
   await tick()
   assert.match(fields.signal.textContent, /stale/)
+  assert.match(summary(), /^Last known/)
+  fields.attention.onchange()
+  assert.match(summary(), /^Last known/)
   assert.equal(fields.projects.children[0], project)
   assert.match(cli(), /status stale/)
   assert.equal(fields.cpu.textContent, 'CPU unavailable')
@@ -130,10 +142,17 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   report.pending_handoffs[4].inspection_failed = true
   await tick()
   assert.equal(preview(), undefined)
+  assert.equal(summary(), '6 pending · 5 flagged · 1 awaiting resume')
   report.pending_handoffs[4].inspection_failed = false
   report.pending_handoffs[4].capacity_block.routes = [{provider: 'codex', available: 0, shortfall: 20, retry_min: null}]
   await tick()
   assert.match(preview(), /No capacity available/)
+  fields.attention.checked = true
+  fields.attention.onchange()
+  report.pending_handoffs = [report.pending_handoffs[3]]
+  await tick()
+  assert.equal(summary(), '1 pending · 0 flagged · 1 awaiting resume')
+  assert.match(fields.pending.children[0].textContent, /No flagged/)
   report.pending_handoffs = []
   report.projects = {}
   report.recent = []

@@ -129,6 +129,8 @@ Run **just bench-poll** to generate 1,000 reports in a release build against a d
 
 The result includes median and 95th percentile times in microseconds, resident memory at the start, midpoint and end, and process storage writes during the measured loop. Unsupported counters return null. The test checks database bytes, modification time, directory contents and report data excluding host readings. **just check** runs a shorter 20-report version.
 
+Run **cargo test --locked --bin grand-line polling_during** for a separate concurrency check. A reader polls while a second connection attempts 30 transfers. Each report must match a complete allocation state before or after the competing change.
+
 ### Check local CLI availability
 
 Run **cargo run -- doctor** for a one-time check or **cargo run -- doctor --save** to update the capacity dashboard in this workspace. Use a trusted PATH. Each of Git, Codex, agy (Antigravity), OpenCode, Claude and Pi receives only **--version** with a five-second timeout. The saved batch contains tool identifiers, a start timestamp and outcomes. Grand Line discards command output. All scenarios in this workspace share the saved results.
@@ -138,6 +140,8 @@ To refresh just one tool, run **cargo run -- doctor --save codex**. Omit **--sav
 The dashboard reads cached results on refresh. It marks missing checks unknown and treats future timestamps or checks at least 15 minutes old as stale. If the report disconnects, the dashboard marks displayed CLI results stale until refresh succeeds. A pass means the command exited successfully. Authentication, account limits and repository permissions remain unchecked. Probe results do not affect simulated routing.
 
 ### Watch the scenario
+
+**Needs attention only** filters pending handoffs to changed policies, missing or outdated evidence, failed inspections and capacity blocks. The summary counts each flagged handoff once even when it has several problems. The filter stays selected across refreshes. On disconnect the summary shows the last known counts.
 
 Run **cargo run -- simulate morning serve** and open the [capacity dashboard](http://127.0.0.1:4783/). Stop other Grand Line servers on this port first. Issue claims from a second terminal in the same directory. Refresh manually or wait five seconds.
 

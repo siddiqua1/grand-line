@@ -21,6 +21,8 @@ h3{margin:0;text-transform:capitalize}
 .line small{margin-top:5px}
 button{padding:8px 12px}
 #stamp{font:var(--mono)}
+.filter{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.filter input{width:18px;height:18px;accent-color:var(--mint)}
 .host{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 0;border-block:1px solid var(--line);font-variant-numeric:tabular-nums}
 .host + .host{border-top:0}.host b{color:var(--mint)}
 </style>
@@ -36,7 +38,14 @@ button{padding:8px 12px}
 <p>Run <code>grand-line doctor --save</code> to update local CLI checks or <code>grand-line doctor --save codex</code> to check just Codex. Results expire after 15 minutes. A passing version check does not confirm login or quota.</p>
 <small id="git"></small>
 <div id="pools"></div>
-<section><h2>Pending handoffs</h2><div id="pending"></div></section>
+<section>
+<h2>Pending handoffs</h2>
+<div class="row">
+<span id="handoff-summary" role="status"></span>
+<label class="filter"><input type="checkbox" id="attention" aria-controls="pending">Needs attention only</label>
+</div>
+<div id="pending"></div>
+</section>
 <section><h2>Project usage</h2><div id="projects"></div></section>
 <section><h2>Latest claims</h2><small>Last ten successful allocations · newest first</small><div id="recent"></div></section>
 </main>

@@ -67,7 +67,11 @@ function line(title, detail) {
 }
 
 function drawPending(report, stale = false) {
-  const pending = report.pending_handoffs.map(item => {
+  const pending = []
+  const total = report.pending_handoffs.length
+  const onlyWarnings = field('attention').checked
+  let flagged = 0
+  for (const item of report.pending_handoffs) {
     const changed = (item.reassessed ?? item.revision) !== report.active_revision
     const policy = item.reassessed ? item.revision + ' · Reassessed under policy ' + item.reassessed : item.revision
     const reasons = []
@@ -82,6 +86,8 @@ function drawPending(report, stale = false) {
       const detail = routes.map(route => route.provider + ' · ' + route.available + ' available · ' + route.shortfall + ' short')
       reasons.push('Resume blocked · ' + requested + ' requested · ' + (detail.join(' / ') || 'No later provider in policy'))
     }
+    if (reasons.length) flagged++
+    else if (onlyWarnings) continue
     const action = reasons.join(' · ') || 'Awaiting resume'
     let history = ''
     if (item.git && !item.needs_evidence) {
@@ -107,9 +113,12 @@ function drawPending(report, stale = false) {
         })
       row.append(node('small', ranges.length ? 'Retry preview (points) · ' + ranges.join(' / ') : 'No capacity available for a retry'))
     }
-    return row
-  })
-  field('pending').replaceChildren(...(pending.length ? pending : [node('p', 'No outstanding handoffs.')]))
+    pending.push(row)
+  }
+  const summary = (stale ? 'Last known · ' : '') + total + ' pending · ' + flagged + ' flagged · ' + (total - flagged) + ' awaiting resume'
+  if (field('handoff-summary').textContent !== summary) field('handoff-summary').textContent = summary
+  const empty = total ? 'No flagged handoffs. Clear the filter to see all pending work.' : 'No outstanding handoffs.'
+  field('pending').replaceChildren(...(pending.length ? pending : [node('p', empty)]))
 }
 
 function drawPools(report, offline = false) {
@@ -173,6 +182,9 @@ async function update() {
     field('refresh').disabled = false
     timer = setTimeout(update, 5000)
   }
+}
+field('attention').onchange = () => {
+  if (last) drawPending(JSON.parse(last), field('signal').className === 'stale')
 }
 field('refresh').onclick = update
 update()

@@ -203,3 +203,11 @@ This measures one process from its first sample. Startup writes and other CLI pr
 In three local release runs per variant, each with 1,000 reports over 30 projects and 30 pending handoffs, median generation time ranged from 201–204 µs before caching and measured 135 µs in each optimized run. The optimized p95 ranged from 138–175 µs. Process writes measured zero bytes in all six runs. Database contents and modification time stayed unchanged. Resident memory rose 28 KiB before caching and 36 KiB with caching. Both variants had identical midpoint and final readings within each run.
 
 Formatting, Clippy, deslop-please and the full check passed with 52 Rust tests and two Node tests. These figures cover the report builder in an isolated test process. They exclude HTTP, browser rendering, workers and long-term idle behavior. No providers ran. Next, exercise concurrent changes during repeated reads and verify each report shows consistent balances, claims and pending handoffs.
+
+## Twenty-fifth checkpoint · Handoff triage during transfers
+
+[Watch the scenario](../README.md#watch-the-scenario) and select **Needs attention only** to isolate flagged handoffs. The summary counts a handoff with several problems once. Filtering uses the displayed snapshot, preserves the selection on refresh and labels disconnected counts as last known.
+
+Ten repeated runs each checked 61 reports from a read-only connection while a separate writer attempted 30 transfers. Twenty succeeded and ten stayed blocked at the reserve. The tests checked provider balances, project totals, recent claims, pending units and shortfalls together. Formatting, Clippy, deslop-please and the full check passed with 53 Rust tests and two Node tests.
+
+This exercises a single SQLite workspace and simulated transfers. The filter was tested with a local DOM fixture. No agent or provider ran. Next, add a read-only project focus across pending work, usage and recent allocations while keeping shared provider balances visible.
