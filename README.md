@@ -52,6 +52,12 @@ The first claim uses the available Antigravity capacity. The second follows the 
 
 Claims persist in the workspace settings database. Repeating the same scenario, project and unit returns the original route and policy revision without spending again. Changing its role or cost is rejected. Blocked units remain eligible for retry. Changing policy does not replenish spent points. Use a different scenario name for a fresh window.
 
+### Watch the scenario
+
+Run **cargo run -- simulate morning serve** and open the [capacity dashboard](http://127.0.0.1:4783/). Stop other Grand Line servers on this port first. Issue claims from a second terminal in the same directory. Refresh manually or wait five seconds.
+
+The dashboard shows only the named scenario. It displays the current policy, synthetic balances, project totals and the ten latest successful allocations. Each claim retains its original policy revision and fallback flag. A reserve shortfall means earlier allocations left less than the current policy protects. The CLI still reports individual blocked attempts. Neither the read-only dashboard nor its report endpoint queries a live account.
+
 ## Try the Rust experiments
 
 ```sh

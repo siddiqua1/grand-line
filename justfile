@@ -5,10 +5,11 @@ check:
     cargo fmt --all --check
     node --check ui/prototype.js
     node --check ui/live.js
+    node --check ui/capacity.js
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
     cargo test --locked --workspace
-    node --test tests/live.mjs
+    node --test tests/live.mjs tests/capacity.mjs
 
 demo:
     cargo run --locked -- demo

@@ -1,0 +1,72 @@
+const field = id => document.getElementById(id)
+function node(tag, text, style) {
+  const element = document.createElement(tag)
+  if (text !== null) element.textContent = text
+  if (style) element.className = style
+  return element
+}
+
+function pool([provider, { used, reserved, available }]) {
+  const card = node('section', null)
+  const strip = node('div', null, 'strip')
+  strip.setAttribute('aria-hidden', 'true')
+  for (const [style, points] of [['spent', used], ['held', Math.min(100 - used, reserved)], ['unused', available]]) {
+    const segment = node('span', null, style)
+    segment.style.width = points + '%'
+    strip.append(segment)
+  }
+  const numbers = node('div', null, 'row')
+  numbers.append(node('span', used + ' used'), node('span', reserved + ' reserved', 'warning'),
+    node('span', available + ' available', 'free'))
+  card.append(node('h3', provider), strip, numbers)
+  if (used + reserved > 100) {
+    card.append(node('p', 'Earlier claims leave the reserve short by ' + (used + reserved - 100) + ' points.', 'warning'))
+  }
+  return card
+}
+
+function line(title, detail) {
+  const row = node('div', null, 'line')
+  row.append(node('b', title), node('small', detail))
+  return row
+}
+
+function draw(report) {
+  field('scenario').textContent = report.simulation
+  field('pools').replaceChildren(...Object.entries(report.balances).map(pool))
+  const projects = Object.entries(report.projects).map(([project, totals]) => {
+    const detail = Object.entries(totals).map(([provider, points]) => provider + ' · ' + points).join('   /   ')
+    return line(project, detail)
+  })
+  field('projects').replaceChildren(...(projects.length ? projects : [node('p', 'No points used yet.')]))
+  const claims = report.recent.map(c => line(c.project + ' / ' + c.unit,
+    [c.role, c.provider, c.points + ' points', c.fallback ? 'Fallback' : 'Primary', 'Policy ' + c.revision].join(' · ')))
+  field('recent').replaceChildren(...(claims.length ? claims : [node('p', 'No successful claims.')]))
+}
+
+let timer
+let last
+async function update() {
+  clearTimeout(timer)
+  field('refresh').disabled = true
+  try {
+    const response = await fetch('/report', { cache: 'no-store', signal: AbortSignal.timeout(6000) })
+    if (!response.ok) throw Error()
+    const report = await response.json()
+    const content = JSON.stringify(report)
+    if (content !== last) draw(report)
+    last = content
+    field('stamp').textContent = 'Policy ' + report.active_revision + ' · Checked ' + new Date().toLocaleTimeString()
+    field('signal').className = ''
+    field('signal').textContent = 'Local simulation · read only'
+  } catch {
+    field('signal').className = 'stale'
+    field('signal').textContent = last ? 'Refresh failed · displayed balances may be stale' : 'Report unavailable · check the server and active settings'
+    if (!last) field('scenario').textContent = 'Capacity simulation'
+  } finally {
+    field('refresh').disabled = false
+    timer = setTimeout(update, 5000)
+  }
+}
+field('refresh').onclick = update
+update()

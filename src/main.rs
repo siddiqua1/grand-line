@@ -10,12 +10,12 @@ const CHECKPOINT_HELP: &str = "checkpoint propose <goal> | serve | status | appr
 fn main() -> Outcome {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("serve") => serve(args.get(1).map(String::as_str),None),
+        Some("serve") => serve(View::Prototype(args.get(1).map(String::as_str))),
         Some("checkpoint") => {
             let mut db=Checkpoint::open(Path::new("grand-line-prototype.sqlite"))?;
             let value=||args.get(2).ok_or("expected goal or revision");
             let snapshot=match args.get(1).map(String::as_str) {
-                Some("serve")=>return serve(None,Some(db)),
+                Some("serve")=>return serve(View::Checkpoint(db)),
                 Some("propose")=>db.propose(value()?)?,
                 Some("approve"|"decline")=>db.decide(value()?.parse()?,args[1]=="approve")?,
                 Some("verify")=>db.verify(value()?.parse()?)?,
@@ -52,6 +52,16 @@ fn main() -> Outcome {
 }
 
 fn simulate(args: &[String]) -> Outcome {
+    if let [scenario, cmd] = args
+        && cmd == "serve"
+    {
+        // Initialize the schema once, then relinquish write access before serving.
+        config::Settings::open(Path::new(SETTINGS))?.simulate(scenario, None)?;
+        return serve(View::Capacity(
+            scenario,
+            config::Settings::read_only(Path::new(SETTINGS))?,
+        ));
+    }
     let mut db = config::Settings::open(Path::new(SETTINGS))?;
     let report = match args {
         [scenario, cmd] if cmd == "status" => db.simulate(scenario, None)?,
@@ -66,7 +76,8 @@ fn simulate(args: &[String]) -> Outcome {
         )?,
         _ => {
             return Err(
-                "simulate <scenario> status | claim <project> <unit> <role> <points>".into(),
+                "simulate <scenario> status | serve | claim <project> <unit> <role> <points>"
+                    .into(),
             );
         }
     };
@@ -113,13 +124,19 @@ fn demo(path: &Path) -> Outcome {
     Ok(())
 }
 
-fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
-    let settings = match source {
-        Some(source) => config::preview(source)?,
-        None if live.is_none() && Path::new(SETTINGS).try_exists()? => {
+enum View<'a> {
+    Prototype(Option<&'a str>),
+    Checkpoint(Checkpoint),
+    Capacity(&'a str, config::Settings),
+}
+
+fn serve(mut view: View<'_>) -> Outcome {
+    let settings = match &view {
+        View::Prototype(Some(source)) => config::preview(source)?,
+        View::Prototype(None) if Path::new(SETTINGS).try_exists()? => {
             config::Settings::open(Path::new(SETTINGS))?.active()?
         }
-        None => "{}".into(),
+        _ => "{}".into(),
     };
     let index = include_str!("../ui/index.html").replace(
         "<head>",
@@ -137,10 +154,26 @@ fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
             continue;
         }
         let snapshot;
-        let (mime, body) = match request.url().split('?').next().unwrap_or("/") {
-            "/" if live.is_some() => ("text/html", include_str!("../ui/live.html")),
-            "/live.js" if live.is_some() => ("text/javascript", include_str!("../ui/live.js")),
-            "/events" if live.is_some() => {
+        let (mime, body) = match (request.url().split('?').next().unwrap_or("/"), &mut view) {
+            ("/" | "/index.html", View::Capacity(..)) => {
+                ("text/html", include_str!("../ui/capacity.html"))
+            }
+            ("/capacity.js", View::Capacity(..)) => {
+                ("text/javascript", include_str!("../ui/capacity.js"))
+            }
+            ("/report", View::Capacity(scenario, db)) => {
+                let Ok(report) = db.simulate(scenario, None) else {
+                    let _ = request.respond(Response::empty(503));
+                    continue;
+                };
+                snapshot = serde_json::to_string(&report)?;
+                ("application/json", snapshot.as_str())
+            }
+            ("/" | "/index.html", View::Checkpoint(_)) => {
+                ("text/html", include_str!("../ui/live.html"))
+            }
+            ("/live.js", View::Checkpoint(_)) => ("text/javascript", include_str!("../ui/live.js")),
+            ("/events", View::Checkpoint(db)) => {
                 let after = match request.url().split_once('?') {
                     None => None,
                     Some((_, query)) => match query
@@ -155,24 +188,26 @@ fn serve(source: Option<&str>, live: Option<Checkpoint>) -> Outcome {
                         }
                     },
                 };
-                let Some(page) = live.as_ref().and_then(|db| db.page(after).ok()) else {
+                let Ok(page) = db.page(after) else {
                     let _ = request.respond(Response::empty(503));
                     continue;
                 };
                 snapshot = serde_json::to_string(&page)?;
                 ("application/json", snapshot.as_str())
             }
-            "/snapshot" if live.is_some() => {
-                let Some(state) = live.as_ref().and_then(|db| db.latest().ok()) else {
+            ("/snapshot", View::Checkpoint(db)) => {
+                let Ok(state) = db.latest() else {
                     let _ = request.respond(Response::empty(404));
                     continue;
                 };
                 snapshot = serde_json::to_string(&state)?;
                 ("application/json", snapshot.as_str())
             }
-            "/" | "/index.html" => ("text/html", index.as_str()),
-            "/prototype.js" => ("text/javascript", include_str!("../ui/prototype.js")),
-            "/prototype.css" => ("text/css", include_str!("../ui/prototype.css")),
+            ("/" | "/index.html", View::Prototype(_)) => ("text/html", index.as_str()),
+            ("/prototype.js", View::Prototype(_)) => {
+                ("text/javascript", include_str!("../ui/prototype.js"))
+            }
+            ("/prototype.css", _) => ("text/css", include_str!("../ui/prototype.css")),
             _ => {
                 let _ = request.respond(Response::empty(404));
                 continue;

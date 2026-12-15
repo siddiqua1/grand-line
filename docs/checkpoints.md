@@ -67,3 +67,11 @@ The UI still uses simulated provider balances. Profile mappings are stored but d
 Eight competing CLI processes requested 20 Codex points each. Four received claims, four were blocked and the 20-point reserve remained intact. Other tests covered a full primary pool, explicit fallback, replay without double charging, increased reserves and rollback without resetting spend. The full gate passed 22 Rust tests and one Node test.
 
 Capacity is synthetic, with one fixed window per scenario and provider. This exercise is separate from the Git probe and the fictional UI. No live dispatch or metered spending occurred. Next, expose the simulator report in a read-only local view with clear separation from provider-reported windows and add a mid-task handoff fixture.
+
+## Eighth checkpoint · read-only capacity dashboard
+
+[Watch a scenario](../README.md#watch-the-scenario) while issuing CLI claims from a second terminal. The page separates used, reserved and available synthetic points. It highlights shortfalls after policy changes, shows project totals and lists the last ten allocations with their original policy revisions. Failed refreshes retain the prior report with a stale warning.
+
+The HTTP smoke test observed two claims including a fallback, excluded a second scenario even when requested by query string, and returned 503 after rollback to unconfigured defaults. Both other server modes returned 404 for the report. SQLite testing confirmed the dashboard connection cannot claim capacity. The gate passed 23 Rust tests and two Node tests. UI behavior was tested with a simulated DOM. Physical mobile rendering remains unverified.
+
+The report covers successful allocations only. No live provider was contacted. Next, model a mid-task handoff with a pinned checkpoint, explicit outstanding work and idempotent fallback accounting.

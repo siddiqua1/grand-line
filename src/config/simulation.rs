@@ -147,18 +147,13 @@ impl Settings {
     /// Serialize claims and policy changes across CLI processes.
     pub fn simulate(&mut self, scenario: &str, request: Option<Claim<'_>>) -> Result<Value> {
         label(scenario)?;
-        let tx = self
-            .0
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute_batch(
-            "CREATE TABLE IF NOT EXISTS simulated_claim(
-            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
-            role TEXT NOT NULL, provider TEXT NOT NULL,
-            points INTEGER NOT NULL CHECK(points BETWEEN 1 AND 100),
-            revision INTEGER NOT NULL, fallback INTEGER NOT NULL,
-            PRIMARY KEY(scenario, project, unit)
-        )",
-        )?;
+        let mode = if request.is_some() {
+            TransactionBehavior::Immediate
+        } else {
+            TransactionBehavior::Deferred
+        };
+        let tx = self.0.transaction_with_behavior(mode)?;
+
         let (revision, raw): (i64, Option<String>) =
             tx.query_row("SELECT revision,active FROM settings WHERE id=1", [], |r| {
                 Ok((r.get(0)?, r.get(1)?))
@@ -186,9 +181,26 @@ impl Settings {
                     .insert(row.get(1)?, row.get(2)?);
             }
         }
+        let recent = tx
+            .prepare(
+                "SELECT project, unit, role, provider, points, revision, fallback
+             FROM simulated_claim WHERE scenario=?1 ORDER BY rowid DESC LIMIT 10",
+            )?
+            .query_map([scenario], |row| {
+                Ok(json!({
+                    "project": row.get::<_,String>(0)?,
+                    "unit": row.get::<_,String>(1)?,
+                    "role": row.get::<_,String>(2)?,
+                    "provider": row.get::<_,String>(3)?,
+                    "points": row.get::<_,u8>(4)?,
+                    "revision": row.get::<_,i64>(5)?,
+                    "fallback": row.get::<_,bool>(6)?
+                }))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         tx.commit()?;
         Ok(
-            json!({"simulation":scenario,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects}),
+            json!({"simulation":scenario,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent}),
         )
     }
 }

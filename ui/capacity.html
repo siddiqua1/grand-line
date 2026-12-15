@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grand Line · Capacity simulation</title>
+<link rel="stylesheet" href="/prototype.css">
+<style>
+main{max-width:1080px;padding:36px 5%}
+h1{margin:8px 0;overflow-wrap:anywhere}
+h2{margin-bottom:12px}
+h3{margin:0;text-transform:capitalize}
+#pools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin:16px 0}
+#pools section{margin:0}
+#signal,.free{color:var(--mint)}
+#signal.stale,.warning{color:var(--orange)}
+.strip{display:flex;background:#28313b;border-radius:5px;overflow:hidden;height:10px;margin:16px 0}
+.spent{background:#93a8d1}.held{background:var(--orange)}.unused{background:var(--mint)}
+.row{flex-wrap:wrap}
+.line{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.line small{margin-top:5px}
+button{padding:8px 12px}
+#stamp{font:var(--mono)}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><small>GRAND LINE &nbsp; / &nbsp; CAPACITY SIMULATION</small><button id="refresh" class="soft">Refresh</button></div>
+<h1 id="scenario">Loading scenario…</h1>
+<p>Each provider starts with 100 synthetic points. This view reads local claims only. It never checks your subscription or spends quota.</p>
+<div class="row"><span role="status" id="signal">Connecting…</span><small id="stamp"></small></div>
+<div id="pools"></div>
+<section><h2>Project usage</h2><div id="projects"></div></section>
+<section><h2>Latest claims</h2><small>Last ten successful allocations · newest first</small><div id="recent"></div></section>
+</main>
+<script src="/capacity.js"></script>
+</body>
+</html>

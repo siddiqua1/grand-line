@@ -208,3 +208,40 @@ fn activation_changes_future_capacity_without_repricing_old_claims() {
     assert_eq!(result["decision"]["revision"], 3);
     assert_eq!(result["balances"]["codex"]["used"], 80);
 }
+
+#[test]
+fn read_only_report_tracks_one_scenario_and_cannot_claim() {
+    use grand_line::config::{Claim, Settings};
+    let workspace = Workspace::new("report");
+    workspace.activate_example();
+    let mut reader = Settings::read_only(&workspace.0.join("grand-line-settings.sqlite")).unwrap();
+    assert_eq!(
+        reader.simulate("trial", None).unwrap()["recent"],
+        serde_json::json!([])
+    );
+    for n in 0..12 {
+        workspace.simulate(&["claim", "atlas", &n.to_string(), "review", "1"]);
+    }
+    let report = reader.simulate("trial", None).unwrap();
+    assert_eq!(report["recent"].as_array().unwrap().len(), 10);
+    assert_eq!(report["recent"][0]["unit"], "11");
+    assert_eq!(report["recent"][9]["unit"], "2");
+    assert_eq!(report["projects"]["atlas"]["codex"], 12);
+    assert!(
+        reader
+            .simulate(
+                "trial",
+                Some(Claim {
+                    project: "atlas",
+                    unit: "extra",
+                    role: "review",
+                    points: 1
+                })
+            )
+            .is_err()
+    );
+    assert_eq!(reader.simulate("trial", None).unwrap(), report);
+    let other = reader.simulate("other", None).unwrap();
+    assert_eq!(other["balances"]["codex"]["used"], 0);
+    assert_eq!(other["projects"], serde_json::json!({}));
+}

@@ -27,9 +27,23 @@ impl Settings {
                 active TEXT, previous TEXT, pending TEXT, ticket TEXT,
                 can_undo INTEGER NOT NULL DEFAULT 0
              );
-             INSERT OR IGNORE INTO settings(id) VALUES (1);",
+             INSERT OR IGNORE INTO settings(id) VALUES (1);
+             CREATE TABLE IF NOT EXISTS simulated_claim(
+            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
+            role TEXT NOT NULL, provider TEXT NOT NULL,
+            points INTEGER NOT NULL CHECK(points BETWEEN 1 AND 100),
+            revision INTEGER NOT NULL, fallback INTEGER NOT NULL,
+            PRIMARY KEY(scenario, project, unit)
+        );",
         )?;
         Ok(Self(db))
+    }
+
+    pub fn read_only(path: &Path) -> Result<Self> {
+        Ok(Self(Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?))
     }
 
     pub fn active(&self) -> Result<String> {
