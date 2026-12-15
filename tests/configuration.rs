@@ -1452,3 +1452,43 @@ fn concurrent_walkthrough_writers_choose_once() {
     assert_eq!(after["projects"][0]["evidence"]["passed"], winner == 1);
     assert_eq!(after["capacity"], before["capacity"]);
 }
+
+#[test]
+fn start_view_survives_restart_without_advancing_a_project() {
+    use grand_line::config::{ActionConflict, Walkthrough};
+    use serde_json::json;
+    let ws = Workspace::new("walkthrough-start");
+    let path = ws.0.join("demo.sqlite");
+    let mut first = Walkthrough::open(&path).unwrap();
+    let mut second = Walkthrough::open(&path).unwrap();
+    let before = first.snapshot().unwrap();
+    let set = |project: &str, version: i64, layout: &str| {
+        serde_json::from_value(json!({
+            "workspace":before["workspace"], "project":project, "revision":1,
+            "command":{"start_view":{"version":version,"layout":layout}}
+        }))
+        .unwrap()
+    };
+    assert_eq!(
+        before["start_view"],
+        json!({"project":"Atlas","version":1,"layout":"board"})
+    );
+    let saved = first.act(set("Prism", 1, "graph")).unwrap();
+    assert_eq!(
+        saved["start_view"],
+        json!({"project":"Prism","version":2,"layout":"graph"})
+    );
+    for key in ["projects", "activity", "capacity"] {
+        assert_eq!(saved[key], before[key]);
+    }
+    assert!(
+        second
+            .act(set("Relay", 1, "board"))
+            .unwrap_err()
+            .is::<ActionConflict>()
+    );
+    assert_eq!(second.snapshot().unwrap(), saved);
+    drop(first);
+    drop(second);
+    assert_eq!(Walkthrough::open(&path).unwrap().snapshot().unwrap(), saved);
+}

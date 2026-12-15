@@ -349,3 +349,11 @@ In a 320-pixel Chromium viewport, the lost-response warning originally sat 492 p
 Formatting, Clippy, deslop-please and **just check** passed with 59 Rust and two Node tests. **just walkthrough-test** passed the phone and process recovery cases. Chromium verified the warning was on screen, a matching resume, a request that never arrived, a different winner, a saved reading position and exactly four submissions for four clicks.
 
 A matching result shows the requested state was recorded. It cannot attribute identical choices to a particular tab. Pending comparisons live in the current page and disappear on reload. The underlying project history survives in saved mode. Next, verify a returning user can restore a preferred Board or Log Pose layout across browsers without storing UI changes on every poll.
+
+## Forty-third checkpoint · Shared start view
+
+**Save start view** stores a project and Board or Log Pose layout in the demo database. A direct project link takes precedence on open. Existing tabs keep their current review and show the updated default below the controls. Only explicit saves change the preference. The version is independent of project revisions, activity, unread counts and capacity.
+
+Formatting, Clippy, deslop-please and **just check** passed with 60 Rust and two Node tests. **just walkthrough-test** passed both Chromium cases and the process recovery case. A 320-pixel browser saved Prism in Log Pose. A competing tab failed to replace it using an old version. A desktop tab kept Atlas and its expanded evidence open, then loaded Prism after a restart. A direct Relay link kept Log Pose and scratch mode returned to Atlas in Board.
+
+The shared preference covers this local workspace only. Network pairing and native clients remain outside the walkthrough. Next, check the repeatability of the launch instructions from a clean export and remove any dependency on the developer checkout.

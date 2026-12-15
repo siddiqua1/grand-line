@@ -118,3 +118,7 @@ dialog::backdrop{background:#03080dc9}
 #metrics dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:.94rem;margin:6px 0 14px}
 #metrics dt{color:var(--muted)}
 #metrics dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#save-view{margin-left:auto;font-size:.9rem}
+#save-view:disabled{opacity:1;color:var(--muted);cursor:default;background:transparent;border-color:var(--line)}
+#preference{margin:-8px 0 14px}
+@media(max-width:520px){.tabs{gap:6px}.tabs button{padding-inline:10px}#save-view{margin:0}}

@@ -40,6 +40,21 @@ enum Command {
     Resume,
     Reopen,
     Seen,
+    StartView(StartView),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StartView {
+    version: i64,
+    layout: Layout,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Layout {
+    Board,
+    Graph,
 }
 
 impl Walkthrough {
@@ -64,6 +79,11 @@ impl Walkthrough {
              );
              CREATE INDEX IF NOT EXISTS demo_decisions ON demo_activity(project,revision)
                WHERE event='chosen';
+             CREATE TABLE IF NOT EXISTS demo_start_view(
+               id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL,
+               project TEXT NOT NULL, layout TEXT NOT NULL CHECK(layout IN ('board','graph'))
+             );
+             INSERT OR IGNORE INTO demo_start_view VALUES(1,1,'Atlas','board');
              CREATE TABLE IF NOT EXISTS demo_seen(
                project TEXT PRIMARY KEY, revision INTEGER NOT NULL
              );
@@ -166,6 +186,23 @@ impl Walkthrough {
             .optional()?
             .ok_or(ActionConflict)?;
         let (event, next_paused, next_choice) = match command {
+            Command::StartView(view) => {
+                let layout = match view.layout {
+                    Layout::Board => "board",
+                    Layout::Graph => "graph",
+                };
+                let changed = tx.execute(
+                    "UPDATE demo_start_view SET version=version+1,project=?1,layout=?2
+                     WHERE id=1 AND version=?3 AND (project<>?1 OR layout<>?2)",
+                    params![project, layout, view.version],
+                )?;
+                if changed != 1 {
+                    return Err(ActionConflict.into());
+                }
+                let report = snapshot(&tx)?;
+                tx.commit()?;
+                return Ok(report);
+            }
             Command::Seen => {
                 tx.execute(
                     "INSERT INTO demo_seen(project,revision) VALUES(?1,?2)
@@ -228,6 +265,11 @@ fn workspace_id(tx: &Transaction<'_>) -> Result<String> {
 
 fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
     let capacity = Settings::report(tx, SCENARIO, None)?;
+    let start_view = tx.query_row(
+        "SELECT version,project,layout FROM demo_start_view WHERE id=1", [], |row| {
+            Ok(json!({"version":row.get::<_,i64>(0)?, "project":row.get::<_,String>(1)?, "layout":row.get::<_,String>(2)?}))
+        }
+    )?;
     let projects = tx
         .prepare_cached(
             "SELECT p.project,p.revision,p.paused,p.choice,e.decision,e.result,
@@ -264,6 +306,6 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
             "choice":row.get::<_,Option<u8>>(4)?,"observed_at":row.get::<_,i64>(5)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(
-        json!({"temporary":tx.path() == Some(""), "workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
+        json!({"start_view":start_view,"temporary":tx.path() == Some(""), "workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
     )
 }

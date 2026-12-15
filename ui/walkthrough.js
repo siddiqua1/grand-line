@@ -36,6 +36,8 @@ function button(label, run, selected) {
 }
 let state
 let graph = false
+let initialProject
+let viewConflict = false
 let busy = false
 let offline = true
 function phase(project) {
@@ -79,7 +81,8 @@ function renderInbox() {
 }
 let review
 function selected() {
-  return state.projects.find(p => p.name === location.hash.slice(1)) || state.projects[0]
+  const name = location.hash.slice(1) || initialProject
+  return state.projects.find(p => p.name === name) || state.projects[0]
 }
 function providerName(name) {
   return name.charAt(0).toUpperCase() + name.slice(1)
@@ -285,6 +288,16 @@ function renderReview(project) {
   for (const [label, mode] of [['Board', false], ['Log Pose', true]]) {
     toggle.append(button(label, () => { graph = mode; renderReview(review); document.querySelector('.tabs [aria-pressed=true]').focus() }, graph === mode))
   }
+  const save = button('Save start view', () => {
+    const start_view = {layout: graph ? 'graph' : 'board', version: state.start_view.version}
+    sync({workspace:state.workspace, project:name, revision, command:{start_view}})
+  })
+  save.id = 'save-view'
+  const preference = item('small', null)
+  preference.id = 'preference'
+  preference.tabIndex = -1
+  save.setAttribute('aria-describedby', 'preference')
+  toggle.append(save)
   if (review?.name !== name || review?.revision !== revision) inspected = null
   const tasks = workflow(project)
   const decision = choice === null ? 'Decision pending' : scenario.options[choice][0] + ' selected'
@@ -319,12 +332,17 @@ function renderReview(project) {
     })
     focus.append(choices)
   }
-  focus.append(detail, routing, toggle, tasks)
+  focus.append(detail, routing, toggle, preference, tasks)
   updateControls()
 }
 const unresolved = new Map()
 function recoveryMessage(project, submission) {
   const {command, revision} = submission
+  if (command.start_view) {
+    const saved = state.start_view
+    return saved.project === project.name && saved.layout === command.start_view.layout
+      ? 'The saved start view matches your request.' : 'The start view differs from your request.'
+  }
   if (command === 'seen') {
     const read = project.revision - project.unread >= revision
     return read ? 'The reading position covers r' + revision + '.' : 'The reading position still precedes r' + revision + '.'
@@ -363,6 +381,16 @@ function updateControls() {
   }
   for (const control of document.querySelectorAll('[data-action]')) {
     control.disabled = offline || busy || stale
+  }
+  if (review) {
+    const saved = state.start_view
+    const currentView = saved.project === review.name && (saved.layout === 'graph') === graph
+    const save = byId('save-view')
+    save.disabled = currentView || offline || busy || stale
+    save.textContent = currentView ? 'Start view saved' : 'Save start view'
+    const note = viewConflict ? 'Start view was not saved. ' : ''
+    byId('preference').classList.toggle('pending', viewConflict)
+    byId('preference').textContent = note + 'New tabs open ' + saved.project + ' in ' + (saved.layout === 'graph' ? 'Log Pose' : 'Board') + '.'
   }
   if (activeAction && stale && !offline) byId('latest').focus({preventScroll: true})
 }
@@ -410,6 +438,10 @@ function showState(next, background, message) {
   byId('reload').hidden = true
   const changed = !state || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
   const recovered = offline
+  if (!state) {
+    initialProject = next.start_view.project
+    graph = next.start_view.layout === 'graph'
+  }
   state = next
   byId('storage').textContent = next.temporary ? 'Temporary · discarded on server exit' : 'Saved on this machine'
   offline = false
@@ -424,7 +456,7 @@ function showState(next, background, message) {
     review = selected()
     if (focused) byId('focus').focus({preventScroll: true})
   }
-  if (changed || recovered || !background) {
+  if (changed || recovered || !background || message) {
     renderStatus(message)
   }
 }
@@ -436,6 +468,7 @@ function renderStatus(message = '') {
 }
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return
+  const savingView = payload?.command.start_view
   const controller = new AbortController()
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
   if (background) poll = controller
@@ -453,8 +486,11 @@ async function sync(payload, background = false) {
     if (!reply.ok) throw Error()
     const next = await reply.json()
     if (controller.signal.aborted) return
-    if (payload && next.workspace === payload.workspace) unresolved.delete(payload.project)
-    showState(next, background, conflict ? 'Action declined. Review the latest revision. ' : payload ? (next.temporary ? 'Applied for this session. ' : 'Saved locally. ') : '')
+    if (savingView) viewConflict = conflict
+    if (payload && next.workspace === payload.workspace && !conflict) unresolved.delete(payload.project)
+    const saved = next.temporary ? 'Applied for this session. ' : 'Saved locally. '
+    const message = conflict ? 'Action declined. Review the latest revision. ' : payload ? saved : ''
+    showState(next, background || !!savingView, message)
   } catch {
     if (controller.signal.aborted) return
     offline = true
@@ -471,7 +507,9 @@ async function sync(payload, background = false) {
     }
     renderFreshness()
     updateControls()
-    if (payload && payload.project === review?.name) {
+    if (savingView && payload.project === review?.name && !offline) {
+      byId('preference').focus({preventScroll:true})
+    } else if (payload && payload.project === review?.name) {
       if (offline) jumpTo('focus')
       else byId('focus').focus({preventScroll: true})
     }
