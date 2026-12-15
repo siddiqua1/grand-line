@@ -36,7 +36,10 @@ function drawPending(report, stale = false) {
     const changed = (item.reassessed ?? item.revision) !== report.active_revision
     const policy = item.reassessed ? item.revision + ' · Reassessed under policy ' + item.reassessed : item.revision
     const reasons = []
-    if (changed) reasons.push('Policy changed · reassess before resuming')
+    if (changed && stale) reasons.push('Policy changed · refresh to review')
+    else if (changed) reasons.push(item.policy_preview?.blocker
+      ? 'Policy changed · Reassessment blocked'
+      : 'Policy changed · reassess before resuming')
     if (item.needs_evidence) reasons.push(item.contract ? 'Refresh evidence for contract ' + item.contract : 'Approve a contract and refresh evidence')
     if (item.inspection_failed) reasons.push('Resume inspection failed · Check the repository and retry')
     if (item.capacity_block) {
@@ -54,6 +57,12 @@ function drawPending(report, stale = false) {
     const row = line(item.project + ' / ' + item.unit,
       (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + policy + ' · ' + action + history)
     if (reasons.length) row.className = 'line warning'
+    if (!stale && changed && item.policy_preview) {
+      const { policy, role, source, routes, blocker } = item.policy_preview
+      const order = routes.map(r => r.provider + ' (' + r.available + ' available, ' + r.reserved + ' reserved)')
+      const contract = item.contract ? 'Contract ' + item.contract + ' · ' : ''
+      row.append(node('small', contract + 'Policy ' + policy + ' preview · ' + role + ' after ' + source + ' · ' + (blocker || order.join(' → '))))
+    }
     if (!stale && !changed && !item.needs_evidence && !item.inspection_failed && item.capacity_block?.routes.length) {
       const ranges = item.capacity_block.routes
         .filter(route => route.retry_min != null)

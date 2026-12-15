@@ -13,7 +13,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   const source = readFileSync(new URL('../ui/capacity.js', import.meta.url), 'utf8')
   const report = {
     simulation: '<test>', active_revision: 2,
-    pending_handoffs: [{project: 'Atlas', unit: 'scan', revision: 1, git: true},
+    pending_handoffs: [{project: 'Atlas', unit: 'scan', revision: 1, git: true, contract: 4,
+      policy_preview: {policy: 2, role: 'implementation', source: 'antigravity', blocker: null,
+        routes: [{provider: 'opencode', available: 100, reserved: 0}, {provider: 'codex', available: 0, reserved: 50}]}},
       {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true, verification: null},
       {project: 'Atlas', unit: 'mixed', revision: 2, git: true, inspection_failed: true, verification: {local: 1, reported: 2}},
       {project: 'Atlas', unit: 'manual', revision: 2, git: true, verification: {local: 0, reported: 1}},
@@ -65,15 +67,26 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.doesNotMatch(details[5], /Awaiting resume/)
   const preview = () => fields.pending.children[4].children[2]?.textContent
   assert.equal(preview(), 'Retry preview (points) · 1–8 → codex / 9 → opencode')
+  const policyPreview = () => fields.pending.children[0].children[2]?.textContent
+  assert.match(policyPreview(), /Contract 4 · Policy 2 preview.*implementation after antigravity.*opencode.*100 available.*→ codex.*0 available, 50 reserved/)
   const project = fields.projects.children[0]
   available = false
   await tick()
   assert.match(fields.signal.textContent, /stale/)
   assert.equal(fields.projects.children[0], project)
+  assert.equal(policyPreview(), undefined)
+  assert.match(fields.pending.children[0].children[1].textContent, /refresh to review/)
   assert.equal(preview(), undefined)
   available = true
   await tick()
   assert.match(preview(), /1–8 → codex/)
+  assert.match(policyPreview(), /Policy 2 preview/)
+  report.pending_handoffs[0].policy_preview.blocker = 'Source route is absent from the approved policy'
+  report.pending_handoffs[0].policy_preview.routes = []
+  await tick()
+  assert.match(fields.pending.children[0].children[1].textContent, /Reassessment blocked/)
+  assert.match(policyPreview(), /Source route is absent/)
+  assert.doesNotMatch(policyPreview(), /opencode/)
   report.pending_handoffs[4].inspection_failed = true
   await tick()
   assert.equal(preview(), undefined)

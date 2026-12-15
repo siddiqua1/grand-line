@@ -90,6 +90,21 @@ impl Config {
             .collect()
     }
 
+    fn reassessment_routes(
+        &self,
+        role: &str,
+        source: &str,
+    ) -> Result<Vec<&'static str>, &'static str> {
+        let routes: Vec<_> = self
+            .routes(role, Some(source))?
+            .map(|(name, _)| name)
+            .collect();
+        if routes.is_empty() {
+            return Err("No later provider in the active policy");
+        }
+        Ok(routes)
+    }
+
     fn routes(
         &self,
         role: &str,

@@ -447,7 +447,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let original = ws.simulate(&["status"]);
     assert_eq!(
         original["pending_handoffs"],
-        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"capacity_block":null,"reassessed":null,"verification":{"local":0,"reported":1}}])
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"capacity_block":null,"reassessed":null,"policy_preview":null,"verification":{"local":0,"reported":1}}])
     );
     assert!(!original.to_string().contains(base));
     let mut bypass = RESUME;
@@ -946,6 +946,7 @@ fn reassessment_pins_policy_and_rechecks_git_without_repricing_the_claim() {
     assert_eq!(ready["balances"], start["balances"]);
     assert_eq!(ready["pending_handoffs"][0]["revision"], 1);
     assert_eq!(ready["pending_handoffs"][0]["reassessed"], 2);
+    assert!(ready["pending_handoffs"][0]["policy_preview"].is_null());
     ws.write_evidence("invalid");
     assert!(
         !ws.simulation(&RESUME_GIT)
@@ -1026,4 +1027,71 @@ fn label_reassessment_requires_a_later_route_and_preserves_new_shortfalls() {
         15
     );
     assert_eq!(ws.simulate(&RESUME)["decision"]["revision"], 3);
+}
+
+#[test]
+fn reassessment_preview_is_read_only_and_tracks_reserves_and_missing_routes() {
+    let ws = Workspace::fixture("route-preview");
+    ws.simulate(&SAVE_GIT);
+    let mut reader =
+        grand_line::config::Settings::read_only(&ws.0.join("grand-line-settings.sqlite")).unwrap();
+    let preview = |reader: &mut grand_line::config::Settings| {
+        reader.simulate("trial", None).unwrap()["pending_handoffs"][0]["policy_preview"].clone()
+    };
+    assert_eq!(preview(&mut reader), Value::Null);
+    let activate = |policy: &str| {
+        fs::write(ws.0.join("routes.toml"), policy).unwrap();
+        let staged = ws.config(&["stage", "routes.toml"]);
+        ws.config(&["activate", staged["ticket"].as_str().unwrap()]);
+    };
+    let policy = include_str!("../grand-line.toml");
+    activate(&policy.replace("[\"codex\"]", "[\"opencode\",\"codex\"]"));
+    let first = preview(&mut reader);
+    assert_eq!(
+        first,
+        serde_json::json!({
+            "policy":2,"source":"antigravity","role":"implementation","blocker":null,
+            "routes":[{"provider":"opencode","available":100,"reserved":0},
+                      {"provider":"codex","available":80,"reserved":20}]
+        })
+    );
+    assert_eq!(preview(&mut reader), first);
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    ws.simulate(&["claim", "relay", "review", "review", "80"]);
+    let depleted = preview(&mut reader);
+    assert_eq!(depleted["routes"][1]["available"], 0);
+    assert_eq!(depleted["routes"][1]["reserved"], 20);
+    activate(&policy.replace(
+        "implementation = \"antigravity\"",
+        "implementation = \"pi\"",
+    ));
+    let absent = preview(&mut reader);
+    assert_eq!(absent["routes"], serde_json::json!([]));
+    assert_eq!(
+        absent["blocker"],
+        "Source route is absent from the approved policy"
+    );
+    assert!(
+        !ws.simulation(&["reassess-git", "atlas", "index", "fixture", "1", "3"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    activate(&policy.replace("[\"codex\"]", "[]"));
+    assert_eq!(
+        preview(&mut reader)["blocker"],
+        "No later provider in the active policy"
+    );
+    activate("layout = 'fleet'\n[profiles]\nreview = 'codex'\n[provider_reserves]\n");
+    assert_eq!(
+        preview(&mut reader)["blocker"],
+        "Role has no active profile"
+    );
 }

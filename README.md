@@ -102,6 +102,8 @@ Both checkpoint and resume verify that this regular, non-executable file matches
 
 ### Reassess a handoff after a policy change
 
+When the policy changes, **Pending handoffs** and the **policy_preview** field in scenario status show the source provider, role and later providers in routing order. Each candidate includes current available and reserved points. A missing role, missing source or empty fallback list explains why reassessment is blocked. The preview reads local settings and balances. It leaves Git inspection and approval to the explicit reassessment command.
+
 Review **config status** and **simulate pinned status** before approving a new route. For a pending Git checkpoint on contract 1 with active policy 2, run the following from the same workspace.
 
 ```sh

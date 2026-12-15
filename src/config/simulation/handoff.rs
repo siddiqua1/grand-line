@@ -283,13 +283,7 @@ impl Settings {
                             .into(),
                     );
                 }
-                let routes: Vec<_> = config
-                    .routes(&role, Some(&provider))?
-                    .map(|(name, _)| name)
-                    .collect();
-                if routes.is_empty() {
-                    return Err("No later provider in the active policy".into());
-                }
+                let routes = config.reassessment_routes(&role, &provider)?;
                 let changed = tx.execute(
                     "INSERT INTO simulated_reassessment(scenario,project,unit,contract,policy)
                      VALUES(?1,?2,?3,?4,?5)

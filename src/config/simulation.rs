@@ -265,6 +265,23 @@ impl Settings {
             .query_and_then(params![scenario, handoff::GATE,revision], |row| -> Result<Value> {
                 let git = row.get::<_,bool>(3)?;
                 let current = row.get::<_,bool>(5)?;
+                let original: i64 = row.get(2)?;
+                let reassessed: Option<i64> = row.get(12)?;
+                let policy_preview = if reassessed.unwrap_or(original) != revision {
+                    let role: String = row.get(10)?;
+                    let source: String = row.get(11)?;
+                    let (providers, blocker) = match config.reassessment_routes(&role, &source) {
+                        Ok(routes) => (routes, None),
+                        Err(reason) => (Vec::new(), Some(reason)),
+                    };
+                    let routes: Vec<_> = providers.into_iter().map(|provider| {
+                        let balance = &balances[provider];
+                        json!({"provider":provider,"available":balance.available,"reserved":balance.reserved})
+                    }).collect();
+                    Some(json!({"policy":revision,"source":source,"role":role,"routes":routes,"blocker":blocker}))
+                } else {
+                    None
+                };
                 let mut capacity_block = None;
                 if let Some(requested) = row.get::<_,Option<u8>>(9)? && (!git || current) {
                     let role: String = row.get(10)?;
@@ -288,8 +305,9 @@ impl Settings {
                 Ok(json!({
                     "project":row.get::<_,String>(0)?,
                     "unit":row.get::<_,String>(1)?,
-                    "revision":row.get::<_,i64>(2)?,
-                    "reassessed":row.get::<_,Option<i64>>(12)?,
+                    "revision":original,
+                    "reassessed":reassessed,
+                    "policy_preview":policy_preview,
                     "git":git,
                     "verification":verification,
                     "capacity_block":capacity_block,

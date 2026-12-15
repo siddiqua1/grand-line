@@ -155,3 +155,11 @@ These local SQLite tests exercise simulated quotas and do not establish scheduli
 Disposable fixtures rejected stale policy and contract approvals, missing fallback routes, changed Git evidence before and after reassessment, and approval after completion. Repeated approval preserved current shortfalls. A successful transfer used the new provider order and replayed after another policy change. Formatting, Clippy, deslop-please and the full check passed with 41 Rust tests and two Node tests.
 
 The local CLI remains trusted and the dashboard is read-only. This workflow uses simulated capacity and launched no agents. Next, preview the changed provider order and current reserves before approving reassessment, including cases where the source is absent.
+
+## Nineteenth checkpoint · Preview a changed routing policy
+
+[Review a pending transfer](../README.md#reassess-a-handoff-after-a-policy-change). The dashboard and CLI status show the active policy’s fallback order after the original provider, with current available and reserved points. The preview and approval command share route selection. Missing roles, removed sources and exhausted route lists each have a distinct explanation.
+
+A read-only connection saw a second project consume 80 Codex points while the 20-point reserve stayed intact. Reviewing the preview left resume blocked until explicit approval. Tests covered a missing source, missing role, no later provider, successful approval and hiding the preview on a stale connection. Formatting, Clippy, deslop-please and the full check passed with 42 Rust tests and two Node tests.
+
+The preview neither reserves capacity nor checks the worktree. No live agents or providers ran. Next, connect the local workflow to machine readiness by showing cached native CLI probe results alongside the simulated provider balances, with explicit unknown and stale states.
