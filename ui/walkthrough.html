@@ -10,12 +10,13 @@
 <body>
 <header><strong><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor"/><path d="M24 6 19 19 8 26 13 13Z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="#102126"/></svg>Grand Line</strong><span>Local walkthrough · Simulated work</span><span id="host"></span></header>
 <main>
-<div class="row"><h1>Fleet overview</h1><button id="refresh">Refresh</button></div>
+<div class="row"><h1>Fleet overview</h1><button id="jump">Inbox</button><button id="refresh">Refresh</button></div>
 <p role="status" id="status">Opening local workspace…</p>
 <nav aria-label="Projects" id="projects"></nav>
 <div class="layout">
-<section id="focus" aria-label="Project"></section>
+<section tabindex="-1" id="focus" aria-label="Project"></section>
 <aside>
+<section id="decisions" tabindex="-1" aria-labelledby="inbox-title"><h2 id="inbox-title">Decision inbox</h2><ol id="inbox"></ol></section>
 <section><h2>Recent changes</h2><ol id="activity"></ol></section>
 <section><h2>Provider capacity</h2><p>Simulated points per 100</p><div id="capacity"></div></section>
 </aside>

@@ -1331,3 +1331,38 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
     assert!(report["projects"][1]["evidence"].is_null());
     assert_eq!(report["projects"][2]["evidence"]["passed"], true);
 }
+
+#[test]
+fn reading_one_project_cannot_hide_later_or_unrelated_work() {
+    use grand_line::config::Walkthrough;
+    use serde_json::json;
+    let ws = Workspace::new("walkthrough-seen");
+    let path = ws.0.join("demo.sqlite");
+    let mut db = Walkthrough::open(&path).unwrap();
+    let action = |revision: i64, command: &str| {
+        serde_json::from_value(json!({"project":"Atlas","revision":revision,"command":command}))
+            .unwrap()
+    };
+    let seen = db.act(action(1, "seen")).unwrap();
+    assert_eq!(seen["projects"][0]["unread"], 0);
+    assert_eq!(seen["projects"][1]["unread"], 1);
+    assert_eq!(seen, db.act(action(1, "seen")).unwrap());
+    for revision in 1..=36 {
+        db.act(action(
+            revision,
+            if revision % 2 == 1 { "pause" } else { "resume" },
+        ))
+        .unwrap();
+    }
+    assert!(db.act(action(1, "seen")).is_err());
+    drop(db);
+    let mut db = Walkthrough::open(&path).unwrap();
+    let report = db.snapshot().unwrap();
+    assert_eq!(report["activity"].as_array().unwrap().len(), 32);
+    assert_eq!(report["projects"][0]["unread"], 36);
+    assert_eq!(report["projects"][1]["latest"], "prototype");
+    let read = db.act(action(37, "seen")).unwrap();
+    assert_eq!(read["projects"][0]["unread"], 0);
+    assert_eq!(read["projects"][0]["revision"], 37);
+    assert_eq!(read["activity"], report["activity"]);
+}

@@ -235,3 +235,11 @@ Choosing an option now runs two small Rust checks against fictional inputs. Atla
 The decision, result and activity commit together. Evidence must match the chosen revision, option, current sample contract and recomputed result. Pause preserves the answer. Reopening clears current evidence. Older decisions without evidence require a fresh choice.
 
 Formatting, Clippy, deslop-please and **just check** passed with 56 Rust and two Node tests. The new Rust test covers all six options, invalidated criteria and damaged results. **just walkthrough-test** confirmed the failed check survived restart and disappeared after reopening, and both checks passed after choosing the alternative. These checks establish behavior on sample inputs only. Next, rank unresolved decisions and distinguish new changes from older activity.
+
+## Twenty-ninth checkpoint · Catching up across projects
+
+The Inbox prioritizes failed or missing evidence ahead of unanswered choices. Paused work remains visible on its card. Project cards show their latest event and counts since the last explicit **Mark as read**. Reading a project never changes its revision, resolves a decision or adds activity. The local SQLite workspace shares reading positions across browser tabs after refresh.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. A 36-update case kept accurate counts beyond the 32-event snapshot, rejected a stale read and preserved the other project. **just walkthrough-test** confirmed an unresolved failure remained first after marking it read and reloading. At 320 pixels the Inbox shortcut and keyboard selection moved focus to the expected sections.
+
+Counts include the user's own decisions. Live changes still require Refresh. Next, keep open tabs current without replacing active controls or silently changing a decision under review.

@@ -7,6 +7,7 @@ check:
     node --check ui/live.js
     node --check ui/capacity.js
     node --check ui/walkthrough.js
+    node --check tests/walkthrough.mjs
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
     cargo test --locked --workspace

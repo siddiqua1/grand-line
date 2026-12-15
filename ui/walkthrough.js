@@ -49,20 +49,55 @@ function action(label, project, command) {
   el.disabled = offline || busy
   return el
 }
+function projectLink(name, label) {
+  const link = item('a', label)
+  link.href = '#' + name
+  link.onclick = () => {
+    if (location.hash === link.hash) focusProject()
+  }
+  return link
+}
+function focusProject() {
+  byId('focus').focus({preventScroll: true})
+  byId('focus').scrollIntoView({block: 'nearest'})
+}
+function eventLabel(name, event, choice) {
+  const labels = {prototype: 'sample ready', paused: 'paused', resumed: 'resumed', reopened: 'decision reopened'}
+  return event === 'chosen' ? scenarios[name].options[choice][0] + ' selected' : labels[event]
+}
+function renderInbox() {
+  const waiting = state.projects.filter(p => !p.paused && !p.evidence?.passed)
+  waiting.sort((a, b) => Number(a.choice === null) - Number(b.choice === null) || a.updated - b.updated)
+  byId('jump').textContent = 'Inbox · ' + waiting.length
+  const rows = waiting.map(p => {
+    const row = item('li', null)
+    const link = projectLink(p.name, p.name + ' · ' + phase(p))
+    const failure = p.evidence?.checks.find(check => !check.passed)
+    const reason = p.choice === null ? scenarios[p.name].question : failure?.criterion || 'Review the current criteria and choose again.'
+    link.append(item('small', reason))
+    row.append(link)
+    return row
+  })
+  byId('inbox').replaceChildren(...(rows.length ? rows : [item('li', 'No open decisions on active projects.')]))
+}
 function render() {
   if (!state) return
   const project = state.projects.find(p => p.name === location.hash.slice(1)) || state.projects[0]
   const {name, revision, choice, paused, evidence} = project
   const scenario = scenarios[name]
+  renderInbox()
   byId('projects').replaceChildren(...state.projects.map(p => {
-    const link = item('a', null)
-    link.href = '#' + p.name
+    const link = projectLink(p.name, null)
     if (p === project) link.setAttribute('aria-current', 'true')
     link.append(item('strong', p.name), item('span', scenarios[p.name].goal), item('b', phase(p), p.paused ? 'muted' : p.evidence?.passed ? '' : 'pending'))
+    const latest = eventLabel(p.name, p.latest, p.choice)
+    link.append(item('small', (p.unread ? p.unread + ' new · ' : '') + latest + ' · ' + new Date(p.updated * 1000).toLocaleTimeString()))
     return link
   }))
   const head = item('div', null, 'row')
   head.append(item('h2', name + ' · r' + revision), action(paused ? 'Resume' : 'Pause', project, paused ? 'resume' : 'pause'))
+  if (project.unread) head.append(action('Mark as read', project, 'seen'))
+  else head.append(item('small', 'Read through r' + revision))
   const points = Object.entries(state.capacity.projects[name]).map(([provider, amount]) => amount + ' ' + provider + ' points')
   const toggle = item('div', null, 'tabs')
   for (const [label, mode] of [['Board', false], ['Log Pose', true]]) {
@@ -101,10 +136,8 @@ function render() {
     focus.append(choices)
   }
   byId('activity').replaceChildren(...state.activity.slice(0, 5).map(event => {
-    const labels = {prototype: 'sample ready', paused: 'paused', resumed: 'resumed', reopened: 'decision reopened', chosen: scenarios[event.project].options[event.choice]?.[0] + ' selected'}
     const row = item('li', null)
-    const link = item('a', event.project + ' · ' + labels[event.event])
-    link.href = '#' + event.project
+    const link = projectLink(event.project, event.project + ' · ' + eventLabel(event.project, event.event, event.choice))
     row.append(link, item('small', new Date(event.observed_at * 1000).toLocaleString()))
     return row
   }))
@@ -143,8 +176,10 @@ async function sync(payload) {
     busy = false
     byId('refresh').disabled = false
     render()
+    if (payload) byId('focus').focus({preventScroll: true})
   }
 }
-window.addEventListener('hashchange', render)
+window.addEventListener('hashchange', () => { render(); focusProject() })
+byId('jump').onclick = () => byId('decisions').focus()
 byId('refresh').onclick = () => sync()
 sync()

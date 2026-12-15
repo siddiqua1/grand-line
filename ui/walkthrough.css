@@ -53,3 +53,9 @@ meter{display:block;width:100%;accent-color:var(--mint)}
 .results{background:var(--bg);border-radius:12px;padding:16px}
 .results p{margin-top:10px}
 .passed{color:var(--mint)}
+nav small{grid-column:1/-1}
+#focus{scroll-margin:12px}
+#inbox a{display:block;padding:6px 0}
+#inbox li+li{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:850px){aside section:first-child{grid-column:1/-1}}
+main>.row h1{margin-right:auto}

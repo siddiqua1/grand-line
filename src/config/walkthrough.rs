@@ -27,6 +27,7 @@ enum Command {
     Pause,
     Resume,
     Reopen,
+    Seen,
 }
 
 impl Walkthrough {
@@ -44,6 +45,9 @@ impl Walkthrough {
                id INTEGER PRIMARY KEY, project TEXT NOT NULL, revision INTEGER NOT NULL,
                event TEXT NOT NULL, choice INTEGER, observed_at INTEGER NOT NULL DEFAULT(unixepoch()),
                UNIQUE(project,revision)
+             );
+             CREATE TABLE IF NOT EXISTS demo_seen(
+               project TEXT PRIMARY KEY, revision INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS demo_evidence(
                project TEXT NOT NULL, decision INTEGER NOT NULL, choice INTEGER NOT NULL,
@@ -106,6 +110,17 @@ impl Walkthrough {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let (event, next_paused, next_choice) = match command {
+            Command::Seen => {
+                tx.execute(
+                    "INSERT INTO demo_seen(project,revision) VALUES(?1,?2)
+                     ON CONFLICT(project) DO UPDATE SET revision=excluded.revision
+                     WHERE demo_seen.revision < excluded.revision",
+                    params![project, revision],
+                )?;
+                let report = snapshot(&tx)?;
+                tx.commit()?;
+                return Ok(report);
+            }
             Command::Choose(index @ 0..=1) if !paused && choice.is_none() => {
                 let result = checks::run(&project, index);
                 tx.execute(
@@ -144,8 +159,12 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
     let capacity = Settings::report(tx, SCENARIO, None)?;
     let projects = tx
         .prepare_cached(
-            "SELECT p.project,p.revision,p.paused,p.choice,e.decision,e.result
-                 FROM demo_project p LEFT JOIN demo_evidence e
+            "SELECT p.project,p.revision,p.paused,p.choice,e.decision,e.result,
+                    p.revision-coalesce(s.revision,0),a.observed_at,a.event
+                 FROM demo_project p
+                 JOIN demo_activity a ON a.project=p.project AND a.revision=p.revision
+                 LEFT JOIN demo_seen s ON s.project=p.project
+                 LEFT JOIN demo_evidence e
                  ON e.project=p.project AND e.choice=p.choice AND e.contract=?1
                  AND e.decision=(SELECT max(revision) FROM demo_activity
                      WHERE project=p.project AND event='chosen')
@@ -165,6 +184,8 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
                         .filter(|saved| saved == &expected)
                 });
             Ok(json!({
+                "unread":row.get::<_,i64>(6)?,"updated":row.get::<_,i64>(7)?,
+                "latest":row.get::<_,String>(8)?,
                 "evidence":evidence,"decision_revision":row.get::<_,Option<i64>>(4)?,
                 "name":name,"revision":row.get::<_,i64>(1)?,
                 "paused":row.get::<_,bool>(2)?,"choice":choice
