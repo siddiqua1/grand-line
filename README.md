@@ -40,7 +40,7 @@ Open **Local host** for machine capacity and Grand Line process memory and write
 
 **just bench-history** uses Node with built-in `node:sqlite` to exercise ten concurrent readers against a temporary database with 20,000 changes after one decision.
 
-**just walkthrough-test** runs the browser and crash recovery tests in disposable directories. It requires Node with built-in `node:sqlite`, Playwright and its Chromium browser. Use **just bench-browser** to measure warm navigation to enabled decision controls at 390 and 1280 pixels. Tests and benchmarks use their own loopback ports and leave the saved run alone.
+**just walkthrough-test** runs the browser and crash recovery tests in disposable directories. It requires Node with built-in `node:sqlite`, Playwright and its Chromium browser. Use **just bench-browser** to measure warm navigation at 390 and 1280 pixels followed by one minute of visible idle polling. It reports response body bytes, DOM updates and available server process counters. Tests and benchmarks use their own loopback ports and leave the saved run alone.
 
 ### Run the compiled binary
 

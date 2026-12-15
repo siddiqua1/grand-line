@@ -103,3 +103,47 @@ test('recover an interrupted decision before and after commit', {timeout: 20000}
     verify.close()
   }
 })
+
+test('conditional polling invalidates on local and external commits and server restart', async t => {
+  const {cwd, start, stop} = walkthroughServer(t, 'debug')
+  const {origin} = await start()
+  const read = async version => {
+    const headers = version ? {'X-Grand-Line-Version':version} : {}
+    const response = await fetch(origin + '/api/state', {headers})
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const initial = await read()
+  assert.ok(initial.version)
+  const same = await read(initial.version)
+  assert.equal(same.unchanged, true)
+  assert.equal(same.version, initial.version)
+  assert.equal(same.projects, undefined)
+  assert.ok(same.host)
+  assert.ok(Number.isInteger(same.sampled_at))
+  assert.equal((await read('unknown')).projects.length, 3)
+  const local = await fetch(origin + '/api/action', {
+    method:'POST', headers:{Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({workspace:initial.workspace,project:'Atlas',revision:1,command:'seen'})
+  })
+  assert.equal(local.status, 200)
+  const seen = await read(initial.version)
+  assert.equal(seen.projects[0].unread, 0)
+  assert.notEqual(seen.version, initial.version)
+  const writer = new DatabaseSync(resolve(cwd, 'grand-line-walkthrough.sqlite'))
+  try {
+    writer.exec("UPDATE demo_start_view SET project='Relay', version=version+1")
+  } finally {
+    writer.close()
+  }
+  const modified = await read(seen.version)
+  assert.equal(modified.start_view.project, 'Relay')
+  assert.notEqual(modified.version, seen.version)
+  assert.equal((await read(modified.version)).unchanged, true)
+  await stop()
+  await start()
+  const restored = await read(modified.version)
+  assert.equal(restored.workspace, initial.workspace)
+  assert.deepEqual(restored.projects, modified.projects)
+  assert.notEqual(restored.version, modified.version)
+})

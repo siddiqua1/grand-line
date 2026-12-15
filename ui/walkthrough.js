@@ -636,7 +636,9 @@ function renderHost() {
   const ram = size(host.memory_available_bytes)
   const button = byId('host')
   button.disabled = false
-  button.textContent = offline ? 'Local host · stale' : 'Local host · CPU ' + (host.cpu_percent == null ? '—' : cpu) + (host.memory_available_bytes == null ? '' : ' · ' + ram + ' available')
+  const label = offline ? 'Local host · stale' : 'Local host · CPU ' + (host.cpu_percent == null ? '—' : cpu) + (host.memory_available_bytes == null ? '' : ' · ' + ram + ' available')
+  if (button.textContent !== label) button.textContent = label
+  if (!byId('metrics').open) return
   const status = byId('metrics-status')
   status.classList.toggle('pending', offline)
   status.textContent = (offline ? 'Stale · last sample ' : 'Measured at ') + new Date(state.sampled_at * 1000).toLocaleString()
@@ -649,7 +651,10 @@ function renderHost() {
     ['Storage writes', size(host.process_write_bytes_since_baseline)], ['Write rate', size(host.process_write_bytes_per_second, '/s')]
   ]))
 }
-byId('host').onclick = () => byId('metrics').showModal()
+byId('host').onclick = () => {
+  byId('metrics').showModal()
+  renderHost()
+}
 byId('close-metrics').onclick = () => byId('metrics').close()
 let poll
 function showState(next, background, message) {
@@ -712,6 +717,8 @@ function renderStatus(message = '') {
 }
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return
+  const version = background && !offline && state?.version
+  let unchanged = false
   const savingView = payload?.command?.start_view
   const savingReserve = payload?.reserve !== undefined
   const initiator = document.activeElement
@@ -727,12 +734,21 @@ async function sync(payload, background = false) {
   }
   try {
     if (payload) remember(payload.project || 'reserve', payload)
-    let reply = payload ? await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), signal}) : await fetch('/api/state', {signal})
+    let reply = payload
+      ? await fetch('/api/action', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal})
+      : await fetch('/api/state', {headers:version ? {'X-Grand-Line-Version':version} : {}, signal})
     const conflict = reply.status === 409
     if (conflict) reply = await fetch('/api/state', {signal})
     if (!reply.ok) throw Error()
     const next = await reply.json()
     if (controller.signal.aborted) return
+    if (next.unchanged && version && next.version === version && next.host && Number.isInteger(next.sampled_at)) {
+      state.host = next.host
+      state.sampled_at = next.sampled_at
+      renderHost()
+      unchanged = true
+      return
+    }
     if (!next.workspace || !next.start_view || !next.host || !next.capacity ||
         !Array.isArray(next.activity) || !Array.isArray(next.projects) || !next.projects.length) {
       throw Error('Incomplete walkthrough snapshot')
@@ -767,7 +783,7 @@ async function sync(payload, background = false) {
       byId('refresh').disabled = false
     }
     renderFreshness()
-    updateControls()
+    if (!unchanged) updateControls()
     if (!background && document.activeElement === document.body) {
       if (initiator === byId('refresh')) initiator.focus()
       else if (initiator === byId('latest') && !byId('notice').hidden) initiator.focus()

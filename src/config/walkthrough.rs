@@ -13,6 +13,7 @@ const PROJECTS: [&str; 3] = ["Atlas", "Relay", "Prism"];
 pub struct Walkthrough {
     db: rusqlite::Connection,
     catch_up: bool,
+    instance: String,
 }
 
 #[derive(Debug)]
@@ -152,9 +153,25 @@ impl Walkthrough {
         }
         tx.commit()?;
         Ok(Self {
+            instance: settings
+                .0
+                .query_row("SELECT hex(randomblob(16))", [], |row| row.get(0))?,
             db: settings.0,
             catch_up,
         })
+    }
+
+    /// Read before building a snapshot so a racing write can only cause an extra refresh.
+    pub fn version(&self) -> Result<String> {
+        // SQLite's data_version changes for other connections, total_changes for this one.
+        let external: i64 = self
+            .db
+            .query_row("PRAGMA data_version", [], |row| row.get(0))?;
+        Ok(format!(
+            "{}-{external}-{}",
+            self.instance,
+            self.db.total_changes()
+        ))
     }
 
     pub fn snapshot(&mut self) -> Result<Value> {

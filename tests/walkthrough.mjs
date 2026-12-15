@@ -150,7 +150,7 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await stale.route('**/api/state', async route => {
     const response = await route.fetch()
     const json = await response.json()
-    json.sampled_at = json.projects[0].updated + 300
+    json.sampled_at = Date.parse(actual) / 1000 + 300
     json.host = {cpu_percent: 0, memory_available_bytes: 2 ** 31, disk_available_bytes: null,
       process_rss_bytes: 2 ** 23, process_peak_rss_bytes: 2 ** 24, process_write_bytes_since_baseline: 0,
       process_write_bytes_per_second: null}
@@ -1102,4 +1102,39 @@ test('routing preview discards delayed drafts and responses from another policy'
   for (const path of ['pi/0/15','codex/86/5','codex/50/101','codex/10/0','codex/10/1/2']) {
     assert.equal((await fetch(origin + '/api/route/' + path)).status, 400)
   }
+})
+
+test('conditional reads recover from a mismatched version with a full refresh', {timeout:10000}, async t => {
+  const {origin} = await walkthroughServer(t, 'debug').start()
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(3000)
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await page.goto(origin)
+  await page.getByText('Atlas · r1').waitFor()
+  const headers = []
+  await page.route('**/api/state', async route => {
+    headers.push(route.request().headers()['x-grand-line-version'])
+    const response = await route.fetch()
+    const json = await response.json()
+    if (headers.length === 1) {
+      assert.equal(json.unchanged, true)
+      json.version = 'other'
+    }
+    await route.fulfill({response,json})
+  })
+  await page.clock.fastForward(5000)
+  await page.getByText(/Could not confirm local state/).waitFor()
+  assert.ok(await page.getByRole('button', {name:/Full text/}).isDisabled())
+  await page.clock.fastForward(5000)
+  await page.getByText(/Auto-refresh on/).waitFor()
+  assert.ok(await page.getByRole('button', {name:/Full text/}).isEnabled())
+  assert.ok(headers[0])
+  assert.equal(headers[1], undefined)
+  await page.getByRole('button', {name:'Refresh'}).click()
+  await page.locator('#refresh:enabled').waitFor()
+  assert.equal(headers.length, 3)
+  assert.equal(headers[2], undefined)
 })

@@ -128,7 +128,16 @@ fn route(
                 .map_err(|_| 404u16)?;
             return Ok(("application/json", page.to_string()));
         }
-        (&Method::Get, "/api/state") => db.snapshot().map_err(|_| 503u16)?,
+        (&Method::Get, "/api/state") => {
+            let version = db.version().map_err(|_| 503u16)?;
+            if exact(request, "X-Grand-Line-Version", &version) {
+                serde_json::json!({"unchanged":true, "version":version})
+            } else {
+                let mut snapshot = db.snapshot().map_err(|_| 503u16)?;
+                snapshot["version"] = version.into();
+                snapshot
+            }
+        }
         (&Method::Post, "/api/action") => {
             if !exact(request, "Origin", &format!("http://{host}")) {
                 return Err(403);

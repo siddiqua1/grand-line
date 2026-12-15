@@ -4,18 +4,12 @@ import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { walkthroughServer } from './walkthrough-server.mjs'
+import { cpuTicks, walkthroughServer } from './walkthrough-server.mjs'
 
 async function sample(origin) {
   const response = await fetch(origin + '/api/state', {signal: AbortSignal.timeout(3000)})
   assert.equal(response.status, 200)
   return response.json()
-}
-
-function cpuTicks(pid) {
-  const stat = readFileSync('/proc/' + pid + '/stat', 'utf8')
-  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
-  return Number(fields[11]) + Number(fields[12])
 }
 
 test('measure release walkthrough using a disposable saved database', {timeout: 60000}, async t => {
