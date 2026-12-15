@@ -21,6 +21,20 @@ struct Balance {
     available: u8,
 }
 
+impl Balance {
+    fn new(used: u8, reserved: u8) -> Self {
+        Self {
+            used,
+            reserved,
+            available: (100 - reserved).saturating_sub(used),
+        }
+    }
+
+    fn with_reserve(&self, reserve: u8) -> Option<Self> {
+        (self.used.saturating_add(reserve) <= 100).then(|| Self::new(self.used, reserve))
+    }
+}
+
 fn label(value: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 128 || value.chars().any(char::is_control) {
         return Err("Expected a nonempty label up to 128 bytes".into());
@@ -40,14 +54,7 @@ fn balances(
     )?;
     for (provider, reserved) in config.reserves() {
         let used = usage.query_row([scenario, provider], |r| r.get(0))?;
-        result.insert(
-            provider.to_owned(),
-            Balance {
-                used,
-                reserved,
-                available: (100 - reserved).saturating_sub(used),
-            },
-        );
+        result.insert(provider.to_owned(), Balance::new(used, reserved));
     }
     Ok(result)
 }
@@ -143,11 +150,56 @@ impl Claim<'_> {
             });
         }
 
+        let Route {
+            provider,
+            fallback,
+            skipped,
+        } = config.choose_route(role, after, balances, points)?;
+        let Some(provider) = provider else {
+            return Ok(Decision::Blocked { skipped });
+        };
+        let balance = balances
+            .get_mut(provider)
+            .ok_or("Missing provider balance")?;
+        tx.execute(
+                "INSERT INTO simulated_claim(scenario,project,unit,role,provider,points,revision,fallback)
+                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![scenario,project,unit,role,provider,points,revision,fallback])?;
+        if fallback {
+            tx.execute(
+                "INSERT INTO simulated_fallback(scenario,project,unit,skipped) VALUES(?1,?2,?3,?4)",
+                params![scenario, project, unit, serde_json::to_string(&skipped)?],
+            )?;
+        }
+        balance.used += points;
+        balance.available -= points;
+        Ok(Decision::Claimed {
+            provider,
+            revision,
+            fallback,
+            skipped,
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct Route {
+    provider: Option<&'static str>,
+    fallback: bool,
+    skipped: Vec<Skipped>,
+}
+
+impl Config {
+    fn choose_route(
+        &self,
+        role: &str,
+        after: Option<&str>,
+        balances: &BTreeMap<String, Balance>,
+        points: u8,
+    ) -> Result<Route> {
         let mut skipped = Vec::new();
-        for (provider, fallback) in config.routes(role, after)? {
-            let balance = balances
-                .get_mut(provider)
-                .ok_or("Missing provider balance")?;
+        for (provider, fallback) in self.routes(role, after)? {
+            let balance = balances.get(provider).ok_or("Missing provider balance")?;
             if points > balance.available {
                 skipped.push(Skipped {
                     provider: provider.to_owned(),
@@ -156,26 +208,17 @@ impl Claim<'_> {
                 });
                 continue;
             }
-            tx.execute(
-                "INSERT INTO simulated_claim(scenario,project,unit,role,provider,points,revision,fallback)
-                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
-                params![scenario,project,unit,role,provider,points,revision,fallback])?;
-            if fallback {
-                tx.execute(
-                    "INSERT INTO simulated_fallback(scenario,project,unit,skipped) VALUES(?1,?2,?3,?4)",
-                    params![scenario,project,unit,serde_json::to_string(&skipped)?],
-                )?;
-            }
-            balance.used += points;
-            balance.available -= points;
-            return Ok(Decision::Claimed {
-                provider,
-                revision,
+            return Ok(Route {
+                provider: Some(provider),
                 fallback,
                 skipped,
             });
         }
-        Ok(Decision::Blocked { skipped })
+        Ok(Route {
+            provider: None,
+            fallback: false,
+            skipped,
+        })
     }
 }
 
@@ -195,6 +238,24 @@ mod handoff;
 pub use handoff::{Base, Handoff};
 
 impl Settings {
+    pub(super) fn preview_route(
+        tx: &Transaction<'_>,
+        scenario: &str,
+        provider: &str,
+        reserve: u8,
+        points: u8,
+    ) -> Result<Value> {
+        let (revision, config) = policy(tx)?;
+        let mut pools = balances(tx, scenario, &config)?;
+        let pool = pools.get_mut(provider).ok_or("Unknown provider")?;
+        if !(1..=100).contains(&points) {
+            return Err("Invalid routing preview".into());
+        }
+        *pool = pool.with_reserve(reserve).ok_or("Invalid reserve")?;
+        let route = config.choose_route("implementation", None, &pools, points)?;
+        Ok(json!({"policy":revision,"route":route}))
+    }
+
     /// Adjust only unspent points. Earlier allocations keep their original policy.
     pub(super) fn set_reserve(
         tx: &Transaction<'_>,
@@ -211,7 +272,7 @@ impl Settings {
         let Some(pool) = pools.get(provider.name()) else {
             return Ok(false);
         };
-        if reserve == pool.reserved || pool.used.saturating_add(reserve) > 100 {
+        if reserve == pool.reserved || pool.with_reserve(reserve).is_none() {
             return Ok(false);
         }
         config.provider_reserves.insert(provider, reserve);

@@ -129,5 +129,12 @@ dialog::backdrop{background:#03080dc9}
 #edit-reserve{margin-top:16px;width:100%}
 #reserve label,#reserve p{display:block;margin:14px 0 6px}
 #reserve select,#reserve input{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 12px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px}
-#reserve #preview{margin-bottom:16px}
+#reserve #preview{margin-bottom:0}
 #reserve button:disabled{cursor:default}
+#routing{margin:0 0 12px;padding:0;border:0}
+#routing summary{padding:10px 0;min-height:44px}
+#routing .row{margin:10px 0}
+#routing label{margin:0}
+#routing #cost{width:6em;margin:0}
+#route-result:not(:empty){padding:10px 0}
+@media(max-width:400px){#reserve{padding:14px}#reserve label,#reserve p{margin-top:8px}}

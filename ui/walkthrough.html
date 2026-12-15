@@ -36,6 +36,13 @@
 <label>Reserved points<input id="points" type="number" inputmode="numeric" min="0" step="1" required aria-describedby="limit"></label>
 <small id="limit"></small>
 <p id="preview" role="status"></p>
+<details id="routing">
+<summary>Preview worker routing</summary>
+<small>One implementation task with this draft reserve. No points are spent.</small>
+<div class="row"><label for="cost">Worker points</label><input id="cost" type="number" inputmode="numeric" min="1" max="100" step="1" required value="15"></div>
+<button id="check-route">Check route</button>
+<div id="route-result" role="status"></div>
+</details>
 <div class="row"><button id="save-reserve">Save reserve</button><button id="reload-policy" hidden>Reload policy</button></div>
 </dialog>
 <dialog id="metrics" aria-labelledby="metrics-title">

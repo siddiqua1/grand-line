@@ -104,6 +104,19 @@ fn route(
                 include_str!("../ui/walkthrough.js").into(),
             ));
         }
+        (&Method::Get, path) if path.starts_with("/api/route/") => {
+            let mut args = path.strip_prefix("/api/route/").ok_or(400u16)?.split('/');
+            let provider = args.next().ok_or(400u16)?;
+            let reserve = args.next().ok_or(400u16)?.parse().map_err(|_| 400u16)?;
+            let points = args.next().ok_or(400u16)?.parse().map_err(|_| 400u16)?;
+            if args.next().is_some() {
+                return Err(400);
+            }
+            let preview = db
+                .preview_route(provider, reserve, points)
+                .map_err(|_| 400u16)?;
+            return Ok(("application/json", preview.to_string()));
+        }
         (&Method::Get, path) if path.starts_with("/api/history/") => {
             let (name, through) = path
                 .strip_prefix("/api/history/")

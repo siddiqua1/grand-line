@@ -188,6 +188,10 @@ function renderFleet() {
 const reserveDialog = byId('reserve')
 const provider = byId('provider')
 const points = byId('points')
+const cost = byId('cost')
+const checkRoute = byId('check-route')
+const routeResult = byId('route-result')
+let routeRequest
 let policy
 let pendingReserve
 let reserveMessage = ''
@@ -202,6 +206,8 @@ function previewReserve() {
   provider.disabled = points.disabled = busy || stale || offline
   reload.hidden = !stale || offline
   save.disabled = busy || stale || offline || !valid || !changed
+  if (stale || offline) clearRoute()
+  checkRoute.disabled = busy || stale || offline || !valid || !cost.validity.valid
   let message = reserveMessage
   if (!byId('reload').hidden) message = 'Workspace changed. Close and reload the walkthrough.'
   else if (offline) message = 'Connection lost. Check the current reserve after reconnecting.'
@@ -212,7 +218,50 @@ function previewReserve() {
   if (preview.textContent !== message) preview.textContent = message
   preview.classList.toggle('pending', offline || stale || !valid)
 }
+function clearRoute() {
+  routeRequest?.abort()
+  routeRequest = null
+  checkRoute.removeAttribute('aria-busy')
+  routeResult.replaceChildren()
+}
+cost.oninput = () => {
+  clearRoute()
+  previewReserve()
+}
+checkRoute.onclick = async () => {
+  if (routeRequest) return
+  const controller = new AbortController()
+  routeRequest = controller
+  checkRoute.setAttribute('aria-busy', 'true')
+  routeResult.textContent = 'Checking…'
+  try {
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
+    const path = '/api/route/' + provider.value + '/' + points.valueAsNumber + '/' + cost.valueAsNumber
+    const reply = await fetch(path, {signal})
+    if (!reply.ok) throw Error()
+    const data = await reply.json()
+    if (controller.signal.aborted) return
+    if (data.workspace !== state.workspace || data.policy !== policy) {
+      routeResult.textContent = 'Workspace or policy changed. Close and refresh.'
+      return
+    }
+    const {provider:name, fallback, skipped} = data.route
+    const outcome = name ? (fallback ? 'Fallback · ' : 'Primary · ') + providerName(name) : 'No provider fits'
+    routeResult.replaceChildren(item('strong', outcome, name ? 'passed' : 'pending'))
+    for (const row of skipped) routeResult.append(item('small', providerName(row.provider) + ' has ' + row.available + ' free.'))
+  } catch {
+    if (!controller.signal.aborted) routeResult.textContent = 'Routing unavailable. Try again.'
+  } finally {
+    if (routeRequest === controller) {
+      checkRoute.removeAttribute('aria-busy')
+      if (document.activeElement === checkRoute) routeResult.scrollIntoView({block:'nearest'})
+      routeRequest = null
+      previewReserve()
+    }
+  }
+}
 function loadReserve(message = '') {
+  clearRoute()
   policy = state.capacity.active_revision
   const pool = state.capacity.balances[provider.value]
   points.max = 100 - pool.used
@@ -226,9 +275,14 @@ byId('edit-reserve').onclick = () => {
   reserveDialog.showModal()
   loadReserve()
 }
+reserveDialog.onclose = () => {
+  clearRoute()
+  byId('routing').open = false
+}
 byId('close-reserve').onclick = () => reserveDialog.close()
 provider.onchange = () => loadReserve()
 points.oninput = () => {
+  clearRoute()
   reserveMessage = ''
   previewReserve()
 }

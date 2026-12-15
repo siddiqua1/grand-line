@@ -1554,3 +1554,68 @@ fn walkthrough_reserves_protect_used_points_and_preserve_decisions() {
         released
     );
 }
+
+#[test]
+fn routing_preview_matches_claims_without_mutating_the_workspace() {
+    use grand_line::config::{Claim, Settings, Walkthrough};
+    use serde_json::json;
+    let ws = Workspace::new("preview-route");
+    for (provider, reserve, points, expected) in [
+        ("antigravity", 0, 15, "antigravity"),
+        ("antigravity", 1, 15, "codex"),
+        ("codex", 70, 15, "codex"),
+        ("codex", 71, 15, "blocked"),
+        ("codex", 85, 5, "antigravity"),
+        ("codex", 85, 6, "blocked"),
+    ] {
+        let path = ws.0.join(format!("{provider}-{reserve}-{points}.sqlite"));
+        let mut db = Walkthrough::open(&path).unwrap();
+        let initial = db.snapshot().unwrap();
+        let original = fs::read(&path).unwrap();
+        let preview = db.preview_route(provider, reserve, points).unwrap();
+        assert_eq!(preview["workspace"], initial["workspace"]);
+        assert_eq!(preview["policy"], 1);
+        assert_eq!(
+            preview["route"]["provider"].as_str().unwrap_or("blocked"),
+            expected
+        );
+        for (name, held, cost) in [
+            ("codex", 86, 1),
+            ("codex", 20, 0),
+            ("codex", 0, 101),
+            ("pi", 0, 1),
+        ] {
+            assert!(db.preview_route(name, held, cost).is_err());
+        }
+        assert_eq!(db.snapshot().unwrap(), initial);
+        assert_eq!(fs::read(&path).unwrap(), original);
+        db.act(
+            serde_json::from_value(json!({
+                "workspace":initial["workspace"],"policy":1,"provider":provider,"reserve":reserve
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        drop(db);
+        let mut settings = Settings::open(&path).unwrap();
+        let report = settings
+            .simulate(
+                "walkthrough",
+                Some(Claim {
+                    project: "Atlas",
+                    unit: "next",
+                    role: "implementation",
+                    points,
+                }),
+            )
+            .unwrap();
+        let decision = &report["decision"];
+        assert_eq!(preview["route"]["provider"], decision["provider"]);
+        assert_eq!(preview["route"]["skipped"], decision["skipped"]);
+        if expected == "blocked" {
+            assert_eq!(decision["state"], "blocked");
+        } else {
+            assert_eq!(preview["route"]["fallback"], decision["fallback"]);
+        }
+    }
+}

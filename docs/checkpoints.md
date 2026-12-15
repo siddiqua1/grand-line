@@ -437,3 +437,11 @@ Recovery requires the page assets to have loaded. If the server was down before 
 Tests covered zero and maximum reserves, malformed and mixed actions, unavailable providers, two SQLite clients, two browser sessions, restart and both outcomes of a lost reply. A 320-pixel preview fit the dialog. The embedded script crossed 32 KiB and triggered chunked responses. The server now keeps a content length for its buffered responses, and the persistent connection test passed. Formatting, Clippy, deslop-please, **just check** (62 Rust and two Node tests) and **just walkthrough-test** (14 Chromium cases and recovery) passed.
 
 The balances are illustrative. No provider was contacted and existing work is never moved. A match after reconnect cannot establish which tab saved the value. Next, expose the effect of reserves on future routing through the same local allocation rules without actually claiming work.
+
+## Fifty-fourth checkpoint · Preview worker routing
+
+**Adjust reserve → Preview worker routing** runs a read-only check for an implementation task of 1–100 simulated points. The draft uses the same Rust provider selection and reserve bounds as the allocator. **Check route** shows the primary, a fallback or why no provider fits. Changing an input clears the result. The browser discards late replies and rejects mismatched workspaces or policies.
+
+Six Rust cases compared preview outcomes and skipped providers with actual simulated claims, including exact boundaries. Chromium verified four explicit checks with no background routing requests, no POSTs and unchanged SQLite bytes and modification time. A 320 × 568 screenshot initially showed the answer below the fold. The result now scrolls into view while the check button retains focus. Formatting, Clippy, deslop-please, **just check** (63 Rust and two Node tests) and **just walkthrough-test** (16 Chromium cases and recovery) passed.
+
+The preview covers a single hypothetical task. It does not reserve funds or predict live quota availability. Next, evaluate the return workflow as a whole with mixed results, saved reservations, a project correction and a clean browser after restart.

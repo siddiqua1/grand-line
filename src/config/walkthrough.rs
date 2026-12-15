@@ -164,6 +164,14 @@ impl Walkthrough {
         Ok(result)
     }
 
+    pub fn preview_route(&mut self, provider: &str, reserve: u8, points: u8) -> Result<Value> {
+        let tx = self.db.transaction()?;
+        let mut preview = Settings::preview_route(&tx, SCENARIO, provider, reserve, points)?;
+        preview["workspace"] = workspace_id(&tx)?.into();
+        tx.commit()?;
+        Ok(preview)
+    }
+
     /// Inclusive revision cursor keeps older pages stable as new actions arrive.
     pub fn history(&mut self, project: &str, through: i64) -> Result<Value> {
         if !PROJECTS.contains(&project) || through < 1 {
