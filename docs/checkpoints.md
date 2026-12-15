@@ -107,3 +107,11 @@ The CLI trusts the local operator and the recorded results. No provider or agent
 The fixture rejected a claimed pass for a missing file, malformed settings, a 101% reserve and oversized input. Staged and unstaged drift both blocked resume without changing the scenario. Restoring the file and index allowed resume and replay. Formatting, Clippy, deslop-please and the full check passed with 32 Rust tests and two Node tests.
 
 Only this named check runs locally. Other results remain self-reported. The checkout must be trusted and is unlocked during inspection. No agent or provider ran. Next, expose the distinction between computed and reported checks in the read-only capacity view, including older checkpoints with no verification history.
+
+## Thirteenth checkpoint · Verification history in the dashboard
+
+[Watch a scenario](../README.md#watch-the-scenario) between Git checkpoint and resume. Pending handoffs now show how many checks Grand Line verified locally and how many were self-reported. A changed contract hides the old totals. Older checkpoints with no stored counts show unavailable history until the operator successfully repeats the checkpoint.
+
+A disposable database test removed the history table to simulate an upgrade. A failed recheck left history unknown. A successful repeat restored counts through an already open read-only connection without consuming capacity. Tests also covered mixed results, a revised contract, scenario isolation and dashboard rendering. Formatting, Clippy, deslop-please and the full check passed with 33 Rust tests and two Node tests.
+
+The counts describe the checkpoint snapshot. Dashboard refreshes do not inspect the worktree. No live agents or providers ran. Next, distinguish a failed resume inspection from an untouched pending handoff without persisting raw errors or paths.

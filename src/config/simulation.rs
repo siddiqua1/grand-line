@@ -244,22 +244,31 @@ impl Settings {
         let pending = tx
             .prepare(
                 "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:',
-                    a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2
+                    a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2, v.local,v.reported
              FROM simulated_handoff h JOIN simulated_claim c USING(scenario,project,unit)
              LEFT JOIN simulated_contract a ON a.scenario=h.scenario AND a.project=h.project
                 AND a.unit=h.unit AND a.revision=(SELECT max(revision) FROM simulated_contract
                     WHERE scenario=h.scenario AND project=h.project AND unit=h.unit)
+             LEFT JOIN simulated_verification v ON v.scenario=a.scenario AND v.project=a.project
+                AND v.unit=a.unit AND v.revision=a.revision
              WHERE h.scenario=?1 AND h.successor IS NULL
              ORDER BY c.revision,h.project,h.unit",
             )?
             .query_map(params![scenario, handoff::GATE], |row| {
+                let git = row.get::<_,bool>(3)?;
+                let current = row.get::<_,bool>(5)?;
+                let verification = match (git && current, row.get::<_,Option<u8>>(6)?) {
+                    (true, Some(local)) => Some(json!({"local":local,"reported":row.get::<_,u8>(7)?})),
+                    _ => None,
+                };
                 Ok(json!({
                     "project":row.get::<_,String>(0)?,
                     "unit":row.get::<_,String>(1)?,
                     "revision":row.get::<_,i64>(2)?,
-                    "git":row.get::<_,bool>(3)?,
+                    "git":git,
+                    "verification":verification,
                     "contract":row.get::<_,Option<i64>>(4)?,
-                    "needs_evidence":row.get::<_,bool>(3)? && !row.get::<_,bool>(5)?
+                    "needs_evidence":git && !current
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

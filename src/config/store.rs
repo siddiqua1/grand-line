@@ -41,6 +41,11 @@ impl Settings {
             base TEXT, blob TEXT, pending TEXT,
             PRIMARY KEY(scenario,project,unit,revision)
         );
+        CREATE TABLE IF NOT EXISTS simulated_verification(
+            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
+            revision INTEGER NOT NULL, local INTEGER NOT NULL, reported INTEGER NOT NULL,
+            PRIMARY KEY(scenario,project,unit,revision)
+        );
         CREATE TABLE IF NOT EXISTS simulated_handoff(
             scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
             base TEXT NOT NULL, evidence TEXT NOT NULL, pending TEXT NOT NULL,

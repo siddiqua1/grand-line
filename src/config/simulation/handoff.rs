@@ -99,6 +99,22 @@ impl Settings {
                 return Err("Missing claim or conflicting checkpoint".into());
             }
         }
+        if let Some(record) = record {
+            let local = record.verified.len();
+            tx.execute(
+                "INSERT INTO simulated_verification(scenario,project,unit,revision,local,reported)
+                 VALUES (?1,?2,?3,?4,?5,?6)
+                 ON CONFLICT(scenario,project,unit,revision) DO NOTHING",
+                params![
+                    scenario,
+                    project,
+                    unit,
+                    record.contract,
+                    local,
+                    record.checks.len() - local
+                ],
+            )?;
+        }
         tx.commit()?;
         let verified = record.map_or(&[][..], |r| r.verified.as_slice());
         Ok(json!({"checkpoint":handoff,"created":inserted==1,"verified":verified}))

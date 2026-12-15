@@ -100,6 +100,8 @@ Both checkpoint and resume verify that this regular, non-executable file matches
 
 Run **cargo run -- simulate morning serve** and open the [capacity dashboard](http://127.0.0.1:4783/). Stop other Grand Line servers on this port first. Issue claims from a second terminal in the same directory. Refresh manually or wait five seconds.
 
+For the Git exercise, run **cargo run -- simulate pinned serve** between checkpoint and resume. Pending Git handoffs show counts of locally verified and self-reported checks at checkpoint time. Refresh reads stored counts without inspecting the checkout. Changing the contract hides previous counts until new evidence passes. If history is unavailable after an upgrade, repeat the original **checkpoint-git** command to recheck the same snapshot.
+
 The dashboard shows only the named scenario. It displays the current policy, synthetic balances, project totals and the ten latest successful allocations. Each claim retains its original policy revision and fallback flag. A reserve shortfall means earlier allocations left less than the current policy protects. The CLI still reports individual blocked attempts. Neither the read-only dashboard nor its report endpoint queries a live account.
 
 ## Try the Rust experiments

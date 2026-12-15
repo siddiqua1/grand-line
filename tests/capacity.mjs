@@ -14,7 +14,10 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   const report = {
     simulation: '<test>', active_revision: 2,
     pending_handoffs: [{project: 'Atlas', unit: 'scan', revision: 1, git: true},
-      {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true}],
+      {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true, verification: null},
+      {project: 'Atlas', unit: 'mixed', revision: 2, git: true, verification: {local: 1, reported: 2}},
+      {project: 'Atlas', unit: 'manual', revision: 2, git: true, verification: {local: 0, reported: 1}},
+      {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null}],
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
     recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1}]
@@ -36,6 +39,12 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(fields.pending.children[0].children[1].textContent, /Git checkpoint.*Policy changed/)
   assert.match(fields.pending.children[1].children[1].textContent, /Refresh evidence for contract 3/)
   assert.match(fields.pending.children[1].className, /warning/)
+  const details = fields.pending.children.map(row => row.children[1].textContent)
+  assert.match(details[0], /Verification history unavailable/)
+  assert.doesNotMatch(details[1], /verified locally|history unavailable/)
+  assert.match(details[2], /1 verified locally · 2 self-reported/)
+  assert.match(details[3], /0 verified locally · 1 self-reported/)
+  assert.doesNotMatch(details[4], /verified locally|history unavailable/)
   const project = fields.projects.children[0]
   available = false
   await tick()

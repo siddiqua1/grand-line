@@ -40,8 +40,14 @@ function draw(report) {
     if (changed) reasons.push('Policy changed · reassess before resuming')
     if (item.needs_evidence) reasons.push(item.contract ? 'Refresh evidence for contract ' + item.contract : 'Approve a contract and refresh evidence')
     const action = reasons.join(' · ') || 'Awaiting resume'
+    let history = ''
+    if (item.git && !item.needs_evidence) {
+      history = item.verification
+        ? ' · At checkpoint · ' + item.verification.local + ' verified locally · ' + item.verification.reported + ' self-reported'
+        : ' · Verification history unavailable'
+    }
     const row = line(item.project + ' / ' + item.unit,
-      (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + item.revision + ' · ' + action)
+      (item.git ? 'Git checkpoint' : 'Label checkpoint') + ' · Policy ' + item.revision + ' · ' + action + history)
     if (reasons.length) row.className = 'line warning'
     return row
   })

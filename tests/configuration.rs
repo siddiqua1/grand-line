@@ -422,7 +422,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let original = ws.simulate(&["status"]);
     assert_eq!(
         original["pending_handoffs"],
-        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false}])
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"verification":{"local":0,"reported":1}}])
     );
     assert!(!original.to_string().contains(base));
     let mut bypass = RESUME;
@@ -520,6 +520,7 @@ fn git_checkpoint_contract_change_blocks_unchanged_head_until_fresh_evidence() {
     let blocked = ws.simulate(&["status"]);
     assert_eq!(blocked["balances"], before["balances"]);
     assert_eq!(blocked["pending_handoffs"][0]["needs_evidence"], true);
+    assert!(blocked["pending_handoffs"][0]["verification"].is_null());
     let partial = PASS.replace("contract\":1", "contract\":2");
     ws.write_evidence(&partial);
     ws.git(&["add", "grand-line-evidence.json"]);
@@ -529,9 +530,11 @@ fn git_checkpoint_contract_change_blocks_unchanged_head_until_fresh_evidence() {
     ws.git(&["add", "grand-line-evidence.json"]);
     ws.git(&["commit", "-m", "Both checks"]);
     ws.simulate(&SAVE_GIT);
+    let updated = ws.simulate(&["status"]);
+    assert_eq!(updated["pending_handoffs"][0]["needs_evidence"], false);
     assert_eq!(
-        ws.simulate(&["status"])["pending_handoffs"][0]["needs_evidence"],
-        false
+        updated["pending_handoffs"][0]["verification"],
+        serde_json::json!({"local":0,"reported":2})
     );
     ws.simulate(&RESUME_GIT);
     assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
@@ -602,6 +605,11 @@ fn git_checkpoint_recomputes_builtin_config_before_save_and_resume() {
     let saved = ws.simulate(&SAVE_GIT);
     assert_eq!(saved["verified"], serde_json::json!(["builtin.config-v1"]));
     let before = ws.simulate(&["status"]);
+    assert_eq!(
+        before["pending_handoffs"][0]["verification"],
+        serde_json::json!({"local":1,"reported":1})
+    );
+    assert!(!before.to_string().contains("builtin.config-v1"));
     fs::write(&file, valid.replace("fleet", "focus")).unwrap();
     assert!(
         !ws.simulation(&RESUME_GIT)
@@ -623,4 +631,31 @@ fn git_checkpoint_recomputes_builtin_config_before_save_and_resume() {
     ws.git(&["restore", "--staged", "grand-line.toml"]);
     ws.simulate(&RESUME_GIT);
     assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
+}
+
+#[test]
+fn legacy_checkpoint_needs_reinspection_to_show_verification_counts() {
+    let ws = Workspace::fixture("legacy-checkpoint");
+    ws.simulate(&SAVE_GIT);
+    let original = ws.simulate(&["status"]);
+    rusqlite::Connection::open(ws.0.join("grand-line-settings.sqlite"))
+        .unwrap()
+        .execute("DROP TABLE simulated_verification", [])
+        .unwrap();
+    let legacy = ws.simulate(&["status"]);
+    let mut reader =
+        grand_line::config::Settings::read_only(&ws.0.join("grand-line-settings.sqlite")).unwrap();
+    assert_eq!(reader.simulate("trial", None).unwrap(), legacy);
+    assert!(legacy["pending_handoffs"][0]["verification"].is_null());
+    assert_eq!(legacy["pending_handoffs"][0]["needs_evidence"], false);
+    ws.write_evidence("invalid");
+    assert!(!ws.simulation(&SAVE_GIT).output().unwrap().status.success());
+    assert_eq!(ws.simulate(&["status"]), legacy);
+    ws.write_evidence(PASS);
+    assert_eq!(ws.simulate(&SAVE_GIT)["created"], false);
+    assert_eq!(reader.simulate("trial", None).unwrap(), original);
+    assert_eq!(
+        reader.simulate("other", None).unwrap()["pending_handoffs"],
+        serde_json::json!([])
+    );
 }
