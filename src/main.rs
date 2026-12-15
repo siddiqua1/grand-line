@@ -8,6 +8,10 @@ fn main() -> Outcome {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("serve") => serve(),
+        Some("usage") => {
+            println!("{}", grand_line::usage::codex()?);
+            Ok(())
+        }
         Some("config") => {
             println!(
                 "{}",
@@ -26,9 +30,10 @@ fn main() -> Outcome {
             Ok(())
         }
         Some("demo") => demo(Path::new(args.get(1).map_or(":memory:", String::as_str))),
-        _ => {
-            Err("usage: grand-line serve | demo [scratch.sqlite] | doctor | config <source>".into())
-        }
+        _ => Err(
+            "usage: grand-line serve | usage | demo [scratch.sqlite] | doctor | config <source>"
+                .into(),
+        ),
     }
 }
 

@@ -138,11 +138,7 @@ mod tests {
 
     #[test]
     fn example_is_previewed_as_json() {
-        let result = preview(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/examples/grand-line.toml"
-        ))
-        .unwrap();
+        let result = preview(concat!(env!("CARGO_MANIFEST_DIR"), "/grand-line.toml")).unwrap();
         let json: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(json["layout"], "fleet");
         assert_eq!(json["profiles"]["architect"], "codex");
@@ -151,7 +147,7 @@ mod tests {
 
     #[test]
     fn rejects_unknown_or_unsafe_settings_without_echoing_input() {
-        let example = include_str!("../examples/grand-line.toml");
+        let example = include_str!("../grand-line.toml");
         for input in [
             format!("hook = 'secret'\n{example}"),
             format!("{example}\ntoken = 'secret'"),
