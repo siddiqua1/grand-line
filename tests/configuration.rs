@@ -339,7 +339,14 @@ fn blocked_resume_keeps_checkpoint_and_never_returns_to_source() {
     let blocked = ws.simulate(&RESUME);
     assert_eq!(blocked["decision"]["state"], "blocked");
     assert_eq!(blocked["decision"]["skipped"][0]["available"], 10);
-    assert_eq!(ws.simulate(&["status"]), before);
+    let report = ws.simulate(&["status"]);
+    assert_eq!(report["balances"], before["balances"]);
+    assert_eq!(
+        report["pending_handoffs"][0]["capacity_block"],
+        serde_json::json!({
+            "requested":20,"routes":[{"provider":"codex","available":10,"shortfall":10}]
+        })
+    );
     let mut smaller = RESUME;
     smaller[5] = "10";
     assert_eq!(ws.simulate(&smaller)["decision"]["provider"], "codex");
@@ -353,6 +360,10 @@ fn blocked_resume_keeps_checkpoint_and_never_returns_to_source() {
     ]);
     let result = ws.simulate(&["resume", "atlas", "finish", "base-2", "third", "1"]);
     assert_eq!(result["decision"]["state"], "blocked");
+    assert_eq!(
+        ws.simulate(&["status"])["pending_handoffs"][0]["capacity_block"],
+        serde_json::json!({"requested":1,"routes":[]})
+    );
 }
 
 const PASS: &str = r#"{"scenario":"trial","project":"atlas","unit":"index","contract":1,"gate":"all-checks-v1","checks":[{"name":"unit","passed":true}]}"#;
@@ -422,7 +433,7 @@ fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let original = ws.simulate(&["status"]);
     assert_eq!(
         original["pending_handoffs"],
-        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"verification":{"local":0,"reported":1}}])
+        serde_json::json!([{"project":"atlas","unit":"index","revision":1,"git":true,"contract":1,"needs_evidence":false,"inspection_failed":false,"capacity_block":null,"verification":{"local":0,"reported":1}}])
     );
     assert!(!original.to_string().contains(base));
     let mut bypass = RESUME;
@@ -688,10 +699,53 @@ fn failed_git_inspection_is_scoped_and_clears_on_recheck() {
     let mut expensive = RESUME_GIT;
     expensive[5] = "90";
     assert_eq!(ws.simulate(&expensive)["decision"]["state"], "blocked");
-    assert_eq!(ws.simulate(&["status"]), original);
+    let checked = ws.simulate(&["status"]);
+    assert_eq!(checked["pending_handoffs"][0]["inspection_failed"], false);
+    assert_eq!(
+        checked["pending_handoffs"][0]["capacity_block"]["requested"],
+        90
+    );
+    assert_eq!(checked["balances"], original["balances"]);
     assert!(!ws.simulation(&missing).output().unwrap().status.success());
     ws.simulate(&["approve-contract", "atlas", "index", "1", "unit"]);
     let pending = ws.simulate(&["status"]);
+    assert!(pending["pending_handoffs"][0]["capacity_block"].is_null());
     assert_eq!(pending["pending_handoffs"][0]["inspection_failed"], false);
     assert_eq!(pending["pending_handoffs"][0]["needs_evidence"], true);
+}
+
+#[test]
+fn blocked_handoff_tracks_shared_usage_and_latest_request_until_policy_changes() {
+    let ws = Workspace::fixture("shared-pressure");
+    ws.simulate(&SAVE_GIT);
+    let mut request = RESUME_GIT;
+    request[5] = "100";
+    ws.simulate(&request);
+    let mut reader =
+        grand_line::config::Settings::read_only(&ws.0.join("grand-line-settings.sqlite")).unwrap();
+    let report = reader.simulate("trial", None).unwrap();
+    assert_eq!(
+        report["pending_handoffs"][0]["capacity_block"]["routes"][0]["shortfall"],
+        20
+    );
+    ws.simulate(&["claim", "other", "check", "review", "15"]);
+    request[5] = "90";
+    ws.simulate(&request);
+    let report = reader.simulate("trial", None).unwrap();
+    assert_eq!(
+        report["pending_handoffs"][0]["capacity_block"],
+        serde_json::json!({
+            "requested":90,"routes":[{"provider":"codex","available":65,"shortfall":25}]
+        })
+    );
+    ws.simulate(&["claim", "other", "more", "review", "10"]);
+    let report = reader.simulate("trial", None).unwrap();
+    assert_eq!(
+        report["pending_handoffs"][0]["capacity_block"]["routes"][0]["shortfall"],
+        35
+    );
+    let ticket = ws.stage("focus");
+    ws.config(&["activate", &ticket]);
+    let report = reader.simulate("trial", None).unwrap();
+    assert!(report["pending_handoffs"][0]["capacity_block"].is_null());
 }

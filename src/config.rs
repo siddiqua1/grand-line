@@ -47,6 +47,71 @@ enum Provider {
     Pi,
 }
 
+impl Config {
+    fn validate_settings(&self) -> Result<(), String> {
+        if self.profiles.is_empty() {
+            return Err("expected at least one profile".into());
+        }
+        if self
+            .provider_reserves
+            .values()
+            .any(|&percent| percent > 100)
+        {
+            return Err("provider reserves must be percentages from 0 to 100".into());
+        }
+        for (role, routes) in &self.fallbacks {
+            let primary = self
+                .profiles
+                .get(role)
+                .ok_or("fallback requires a primary profile")?;
+            for (i, route) in routes.iter().enumerate() {
+                if route == primary || routes[..i].contains(route) {
+                    return Err("duplicate provider in routing order".into());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn reserves(&self) -> BTreeMap<&'static str, u8> {
+        self.profiles
+            .values()
+            .chain(self.fallbacks.values().flatten())
+            .chain(self.provider_reserves.keys())
+            .map(|provider| {
+                (
+                    provider.name(),
+                    self.provider_reserves
+                        .get(provider)
+                        .copied()
+                        .unwrap_or_default(),
+                )
+            })
+            .collect()
+    }
+
+    fn routes(
+        &self,
+        role: &str,
+        after: Option<&str>,
+    ) -> Result<impl Iterator<Item = (&'static str, bool)> + '_, &'static str> {
+        let key: Role =
+            serde_json::from_value(serde_json::Value::from(role)).map_err(|_| "Unknown role")?;
+        let primary = self
+            .profiles
+            .get(&key)
+            .ok_or("Role has no active profile")?;
+        let mut routes =
+            std::iter::once(primary).chain(self.fallbacks.get(&key).into_iter().flatten());
+        if let Some(provider) = after
+            && !routes.any(|route| route.name() == provider)
+        {
+            return Err("Source route is absent from the approved policy");
+        }
+        Ok(routes.map(move |route| (route.name(), route != primary)))
+    }
+}
+
 impl Provider {
     fn name(&self) -> &'static str {
         match self {
@@ -85,33 +150,8 @@ fn validate(bytes: &[u8]) -> Result<String, String> {
     render(&config)
 }
 
-fn validate_settings(config: &Config) -> Result<(), String> {
-    if config.profiles.is_empty() {
-        return Err("expected at least one profile".into());
-    }
-    if config
-        .provider_reserves
-        .values()
-        .any(|&percent| percent > 100)
-    {
-        return Err("provider reserves must be percentages from 0 to 100".into());
-    }
-    for (role, routes) in &config.fallbacks {
-        let primary = config
-            .profiles
-            .get(role)
-            .ok_or("fallback requires a primary profile")?;
-        for (i, route) in routes.iter().enumerate() {
-            if route == primary || routes[..i].contains(route) {
-                return Err("duplicate provider in routing order".into());
-            }
-        }
-    }
-    Ok(())
-}
-
 fn render(config: &Config) -> Result<String, String> {
-    validate_settings(config)?;
+    config.validate_settings()?;
     serde_json::to_string_pretty(config).map_err(|_| "cannot render preview".into())
 }
 

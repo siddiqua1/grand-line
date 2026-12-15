@@ -1,5 +1,5 @@
 //! One synthetic quota window per scenario, shared across projects and roles.
-use super::{Config, Role, Settings, validate_settings};
+use super::{Config, Settings};
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -38,22 +38,8 @@ fn balances(
         "SELECT coalesce(sum(points),0) FROM simulated_claim
                              WHERE scenario=?1 AND provider=?2",
     )?;
-    for route in config
-        .profiles
-        .values()
-        .chain(config.fallbacks.values().flatten())
-        .chain(config.provider_reserves.keys())
-    {
-        let provider = route.name();
-        if result.contains_key(provider) {
-            continue;
-        }
+    for (provider, reserved) in config.reserves() {
         let used = usage.query_row([scenario, provider], |r| r.get(0))?;
-        let reserved = config
-            .provider_reserves
-            .get(route)
-            .copied()
-            .unwrap_or_default();
         result.insert(
             provider.to_owned(),
             Balance {
@@ -133,21 +119,8 @@ impl Claim<'_> {
             });
         }
 
-        let key: Role = serde_json::from_value(json!(role)).map_err(|_| "Unknown role")?;
-        let primary = config
-            .profiles
-            .get(&key)
-            .ok_or("Role has no active profile")?;
-        let mut routes =
-            std::iter::once(primary).chain(config.fallbacks.get(&key).into_iter().flatten());
-        if let Some(provider) = after
-            && !routes.any(|route| route.name() == provider)
-        {
-            return Err("Source route is absent from the approved policy".into());
-        }
         let mut skipped = Vec::new();
-        for route in routes {
-            let provider = route.name();
+        for (provider, fallback) in config.routes(role, after)? {
             let balance = balances
                 .get_mut(provider)
                 .ok_or("Missing provider balance")?;
@@ -155,7 +128,6 @@ impl Claim<'_> {
                 skipped.push(json!({"provider":provider,"available":balance.available,"reserved":balance.reserved}));
                 continue;
             }
-            let fallback = route != primary;
             tx.execute(
                 "INSERT INTO simulated_claim(scenario,project,unit,role,provider,points,revision,fallback)
                  VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
@@ -180,7 +152,7 @@ fn policy(tx: &Transaction<'_>) -> Result<(i64, Config)> {
         })?;
     let raw = raw.ok_or("Activate a reviewed configuration before simulating")?;
     let config: Config = serde_json::from_str(&raw).map_err(|_| "Invalid saved configuration")?;
-    validate_settings(&config)?;
+    config.validate_settings()?;
 
     Ok((revision, config))
 }
@@ -244,7 +216,8 @@ impl Settings {
         let pending = tx
             .prepare(
                 "SELECT h.project,h.unit,c.revision,substr(h.base,1,4)='git:',
-                    a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2, v.local,v.reported, f.revision IS NOT NULL
+                    a.revision,a.base IS h.base AND a.blob IS h.evidence AND a.gate IS ?2, v.local,v.reported, f.revision IS NOT NULL,
+                    b.requested,c.role,c.provider
              FROM simulated_handoff h JOIN simulated_claim c USING(scenario,project,unit)
              LEFT JOIN simulated_contract a ON a.scenario=h.scenario AND a.project=h.project
                 AND a.unit=h.unit AND a.revision=(SELECT max(revision) FROM simulated_contract
@@ -253,12 +226,26 @@ impl Settings {
                 AND v.unit=a.unit AND v.revision=a.revision
              LEFT JOIN simulated_inspection_failure f ON f.scenario=a.scenario AND f.project=a.project
                 AND f.unit=a.unit AND f.revision=a.revision
+             LEFT JOIN simulated_capacity_block b ON b.scenario=h.scenario AND b.project=h.project
+                AND b.unit=h.unit AND b.contract IS a.revision AND c.revision=?3
              WHERE h.scenario=?1 AND h.successor IS NULL
              ORDER BY c.revision,h.project,h.unit",
             )?
-            .query_map(params![scenario, handoff::GATE], |row| {
+            .query_and_then(params![scenario, handoff::GATE,revision], |row| -> Result<Value> {
                 let git = row.get::<_,bool>(3)?;
                 let current = row.get::<_,bool>(5)?;
+                let mut capacity_block = None;
+                if let Some(requested) = row.get::<_,Option<u8>>(9)? && (!git || current) {
+                    let role: String = row.get(10)?;
+                    let source: String = row.get(11)?;
+                    let mut remaining = Vec::new();
+                    for (provider, _) in config.routes(&role,Some(&source))? {
+                        let available = balances[provider].available;
+                        remaining.push(json!({"provider":provider,"available":available,
+                            "shortfall":requested.saturating_sub(available)}));
+                    }
+                    capacity_block = Some(json!({"requested":requested,"routes":remaining}));
+                }
                 let verification = match (git && current, row.get::<_,Option<u8>>(6)?) {
                     (true, Some(local)) => Some(json!({"local":local,"reported":row.get::<_,u8>(7)?})),
                     _ => None,
@@ -269,12 +256,13 @@ impl Settings {
                     "revision":row.get::<_,i64>(2)?,
                     "git":git,
                     "verification":verification,
+                    "capacity_block":capacity_block,
                     "contract":row.get::<_,Option<i64>>(4)?,
                     "inspection_failed":git && current && row.get::<_,bool>(8)?,
                     "needs_evidence":git && !current
                 }))
             })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         tx.commit()?;
         Ok(
             json!({"simulation":scenario,"active_revision":revision,"decision":decision,"balances":balances,"projects":projects,"recent":recent,"pending_handoffs":pending}),

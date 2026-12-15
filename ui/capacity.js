@@ -40,6 +40,11 @@ function draw(report) {
     if (changed) reasons.push('Policy changed · reassess before resuming')
     if (item.needs_evidence) reasons.push(item.contract ? 'Refresh evidence for contract ' + item.contract : 'Approve a contract and refresh evidence')
     if (item.inspection_failed) reasons.push('Resume inspection failed · Check the repository and retry')
+    if (item.capacity_block) {
+      const { requested, routes } = item.capacity_block
+      const detail = routes.map(route => route.provider + ' · ' + route.available + ' available · ' + route.shortfall + ' short')
+      reasons.push('Resume blocked · ' + requested + ' requested · ' + (detail.join(' / ') || 'No later provider in policy'))
+    }
     const action = reasons.join(' · ') || 'Awaiting resume'
     let history = ''
     if (item.git && !item.needs_evidence) {

@@ -17,7 +17,8 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
       {project: 'Atlas', unit: 'verify', revision: 2, git: true, contract: 3, needs_evidence: true, verification: null},
       {project: 'Atlas', unit: 'mixed', revision: 2, git: true, inspection_failed: true, verification: {local: 1, reported: 2}},
       {project: 'Atlas', unit: 'manual', revision: 2, git: true, verification: {local: 0, reported: 1}},
-      {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null}],
+      {project: 'Atlas', unit: 'label', revision: 2, git: false, verification: null, capacity_block: {requested: 20, routes: [{provider: 'codex', available: 8, shortfall: 12}]}},
+      {project: 'Atlas', unit: 'last', revision: 2, git: true, capacity_block: {requested: 10, routes: []}}],
     projects: { Atlas: { codex: 70 } },
     balances: { codex: { used: 70, reserved: 50, available: 0 } },
     recent: [{project: 'Atlas', unit: 'index', resumed_from: 'scan', role: 'review', provider: 'codex', points: 70, fallback: true, revision: 1}]
@@ -48,6 +49,10 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(details[2], /1 verified locally · 2 self-reported/)
   assert.match(details[3], /0 verified locally · 1 self-reported/)
   assert.doesNotMatch(details[4], /verified locally|history unavailable/)
+  assert.match(details[4], /20 requested.*codex.*8 available.*12 short/)
+  assert.match(fields.pending.children[4].className, /warning/)
+  assert.match(details[5], /No later provider/)
+  assert.doesNotMatch(details[5], /Awaiting resume/)
   const project = fields.projects.children[0]
   available = false
   await tick()

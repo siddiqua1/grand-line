@@ -123,3 +123,11 @@ The counts describe the checkpoint snapshot. Dashboard refreshes do not inspect 
 Fixture tests covered repeated missing paths, changed HEAD, staged and unstaged drift, configuration drift, rechecks and an inspected retry blocked by capacity. Rejections preserved balances and checkpoint counts. The dashboard test checked the warning text and retained historical counts. Formatting, Clippy, deslop-please and the full check passed with 34 Rust tests and two Node tests.
 
 The dashboard reports a past inspection failure. It cannot detect a repair until another check runs. No live provider or agent ran. Next, surface a capacity-blocked transfer with its requested points and current shortfall so the operator can distinguish it from work awaiting a first attempt.
+
+## Fifteenth checkpoint · Capacity blocked handoffs
+
+[Try a blocked transfer](../README.md#resume-an-interrupted-unit-on-another-provider). The read-only dashboard shows the latest blocked request and recalculates available points and shortfall for each remaining provider. It distinguishes an exhausted fallback list from insufficient capacity. A successful transfer clears the block. A policy or contract change hides outdated figures.
+
+A Git fixture retried with 90 points and saw a 25-point shortfall. Another project consumed 10 points and the same read-only connection then showed a 35-point shortfall. Tests covered label checkpoints, smaller retries, reserve protection, changed approvals and dashboard warnings. Formatting, Clippy, deslop-please and the full check passed with 35 Rust tests and two Node tests.
+
+Points are simulated. A blocked request holds no capacity and requires a manual retry. No live provider or agent ran. Next, exercise multiple fallback providers in one handoff and test that the first eligible provider wins under concurrent retries.

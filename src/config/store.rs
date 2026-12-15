@@ -51,6 +51,11 @@ impl Settings {
             revision INTEGER NOT NULL,
             PRIMARY KEY(scenario,project,unit,revision)
         );
+        CREATE TABLE IF NOT EXISTS simulated_capacity_block(
+            scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
+            contract INTEGER, requested INTEGER NOT NULL CHECK(requested BETWEEN 1 AND 100),
+            PRIMARY KEY(scenario,project,unit)
+        );
         CREATE TABLE IF NOT EXISTS simulated_handoff(
             scenario TEXT NOT NULL, project TEXT NOT NULL, unit TEXT NOT NULL,
             base TEXT NOT NULL, evidence TEXT NOT NULL, pending TEXT NOT NULL,

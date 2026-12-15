@@ -65,6 +65,8 @@ cargo run -- simulate switch status
 
 The original attempt keeps its 90 points on Antigravity. The resume command takes the source unit, expected base, fresh successor name and additional cost. It uses the same role and tries only providers later in the approved fallback order. Here Codex receives the remaining work. Repeating the command returns the original allocation. The capacity view shows which unit the new claim resumed.
 
+To see a blocked transfer in a fresh **switch** scenario, try **90** instead of **20** in the resume command. Run **cargo run -- simulate switch serve** to see the request and the 10-point Codex shortfall. Retry with **20** in another terminal to complete the transfer. Refresh recalculates each later provider’s shortfall from current shared balances. If no provider follows the source in policy, the dashboard says so.
+
 A blocked attempt leaves the checkpoint open. A changed base or policy revision prevents a new allocation. A completed handoff cannot be redirected. The label-only commands compare supplied values. Use the following exercise to check a real local artifact.
 
 ### Check a Git-backed handoff

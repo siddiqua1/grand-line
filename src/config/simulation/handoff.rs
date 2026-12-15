@@ -225,7 +225,8 @@ impl Settings {
             evidence: &evidence,
             pending: &pending,
         };
-        contract::verify(&tx, scenario, &checkpoint, observed.map(|pin| &pin.record))?;
+        let contract =
+            contract::verify(&tx, scenario, &checkpoint, observed.map(|pin| &pin.record))?;
         let (active, config) = policy(&tx)?;
         if let Some(existing) = &existing {
             if existing != successor {
@@ -250,10 +251,24 @@ impl Settings {
             Some(&provider),
         )?;
         match (&decision, existing.is_some()) {
-            (Decision::Replay { .. }, true) | (Decision::Blocked { .. }, false) => {}
+            (Decision::Replay { .. }, true) => {}
+            (Decision::Blocked { .. }, false) => {
+                tx.execute(
+                    "INSERT INTO simulated_capacity_block(scenario,project,unit,contract,requested)
+                     VALUES(?1,?2,?3,?4,?5)
+                     ON CONFLICT(scenario,project,unit) DO UPDATE SET
+                        contract=excluded.contract,requested=excluded.requested
+                     WHERE contract IS NOT excluded.contract OR requested!=excluded.requested",
+                    params![scenario, project, unit, contract, points],
+                )?;
+            }
             (Decision::Replay { .. }, false) => return Err("Successor must be a fresh unit".into()),
             (_, true) => return Err("Recorded successor allocation missing".into()),
             (Decision::Claimed { .. }, false) => {
+                tx.execute(
+                    "DELETE FROM simulated_capacity_block WHERE scenario=?1 AND project=?2 AND unit=?3",
+                    params![scenario,project,unit],
+                )?;
                 tx.execute(
                     "UPDATE simulated_handoff SET successor=?4
                          WHERE scenario=?1 AND project=?2 AND unit=?3",
