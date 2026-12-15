@@ -1,5 +1,9 @@
 //! The CLI approves named checks. Repository data cannot change the approval.
-use super::{Handoff, Result, Settings, evidence::Record, label};
+use super::{
+    Handoff, Result, Settings,
+    evidence::{CONFIG_CHECK, Record},
+    label,
+};
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -21,6 +25,9 @@ impl Settings {
         }
         for check in checks {
             label(check)?;
+            if check.to_ascii_lowercase().starts_with("builtin.") && check != CONFIG_CHECK {
+                return Err("Unknown built-in check".into());
+            }
             if !check
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))

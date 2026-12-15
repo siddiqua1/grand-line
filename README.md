@@ -88,7 +88,13 @@ The local operator supplies the current contract revision (zero initially) and 1
 
 The checkpoint pins the HEAD commit and evidence blob. Resume checks the same commit and compares the artifact bytes against both the index and commit before allocating capacity. The dashboard shows the source unit and flags changed policy revisions. It omits the evidence and work details.
 
-Use a recent Git supporting **--no-lazy-fetch**. The check reads a local snapshot and does not lock the checkout. It trusts the supplied pass record, checks only this artifact and does not run the claimed tests. No worker starts.
+Use a recent Git supporting **--no-lazy-fetch**. The check reads a local snapshot and does not lock the checkout. Ordinary check names such as **unit** are self-reported. No worker starts.
+
+#### Verify the configuration locally
+
+For a fresh run of the example, commit a copy of [grand-line.toml](grand-line.toml) at the fixture root. Replace **unit** with **builtin.config-v1** in the check's **name** field and in the approval command. Keep the project and unit identifiers unchanged.
+
+Both checkpoint and resume verify that this regular, non-executable file matches HEAD and the index, then apply the local configuration validator, including the 64 KiB limit, routing and reserve rules. The check never activates the file or runs repository code. The checkpoint's **verified** list contains only checks Grand Line computed. Unknown names under **builtin.** are rejected at approval.
 
 ### Watch the scenario
 

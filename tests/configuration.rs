@@ -416,6 +416,7 @@ impl Workspace {
 fn git_checkpoint_rechecks_head_index_and_bytes_before_charging() {
     let ws = Workspace::fixture("recheck");
     let saved = ws.simulate(&SAVE_GIT);
+    assert_eq!(saved["verified"], serde_json::json!([]));
     let base = saved["checkpoint"]["base"].as_str().unwrap();
     assert!(base.starts_with("git:"));
     let original = ws.simulate(&["status"]);
@@ -481,6 +482,7 @@ fn committed_record_must_pass_and_match_the_claim() {
     for record in [
         PASS.replace("true", "false"),
         PASS.replace("trial", "other"),
+        PASS.replacen("{", r#"{"verified":["builtin.config-v1"],"#, 1),
         PASS.replace("all-checks-v1", "other"),
         PASS.replace("]}", r#",{"name":"unit","passed":true}]}"#),
         PASS.replace("atlas", "other"),
@@ -559,4 +561,66 @@ fn git_checkpoint_requires_separate_explicit_approval() {
     );
     ws.simulate(&["approve-contract", "atlas", "index", "0", "unit"]);
     ws.simulate(&SAVE_GIT);
+}
+
+#[test]
+fn git_checkpoint_recomputes_builtin_config_before_save_and_resume() {
+    let ws = Workspace::unapproved_fixture("builtin");
+    let mut approval = [
+        "approve-contract",
+        "atlas",
+        "index",
+        "0",
+        "builtin.config-v2",
+        "unit",
+    ];
+    assert!(!ws.simulation(&approval).output().unwrap().status.success());
+    approval[4] = "builtin.config-v1";
+    ws.simulate(&approval);
+    ws.write_evidence(&PASS.replace("]}", r#",{"name":"builtin.config-v1","passed":true}]}"#));
+    ws.git(&["add", "grand-line-evidence.json"]);
+    ws.git(&["commit", "-m", "Claim configuration passed"]);
+    assert!(!ws.simulation(&SAVE_GIT).output().unwrap().status.success());
+
+    let file = ws.0.join("fixture/grand-line.toml");
+    let valid = include_str!("../grand-line.toml");
+    for invalid in [
+        "private-marker".to_owned(),
+        valid.replace("codex = 20", "codex = 101"),
+        format!("{valid}\n#{}", "a".repeat(65536)),
+    ] {
+        fs::write(&file, invalid).unwrap();
+        ws.git(&["add", "grand-line.toml"]);
+        ws.git(&["commit", "-m", "Invalid configuration"]);
+        let rejected = ws.simulation(&SAVE_GIT).output().unwrap();
+        assert!(!rejected.status.success());
+        assert!(!String::from_utf8_lossy(&rejected.stderr).contains("private-marker"));
+    }
+    fs::write(&file, valid).unwrap();
+    ws.git(&["add", "grand-line.toml"]);
+    ws.git(&["commit", "-m", "Valid configuration"]);
+    let saved = ws.simulate(&SAVE_GIT);
+    assert_eq!(saved["verified"], serde_json::json!(["builtin.config-v1"]));
+    let before = ws.simulate(&["status"]);
+    fs::write(&file, valid.replace("fleet", "focus")).unwrap();
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    ws.git(&["add", "grand-line.toml"]);
+    fs::write(&file, valid).unwrap();
+    assert!(
+        !ws.simulation(&RESUME_GIT)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(ws.simulate(&["status"]), before);
+    ws.git(&["restore", "--staged", "grand-line.toml"]);
+    ws.simulate(&RESUME_GIT);
+    assert_eq!(ws.simulate(&RESUME_GIT)["decision"]["state"], "replay");
 }

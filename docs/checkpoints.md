@@ -99,3 +99,11 @@ The pass record is self-reported. This verifies the identity of one artifact at 
 The unchanged-HEAD test preserved balances through rejection, refused partial evidence and resumed with both required checks. Separate tests rejected missing approval, duplicate checks, wrong scenarios and mismatched gate versions. Formatting, Clippy, deslop-please and the full check passed with 31 Rust tests and two Node tests.
 
 The CLI trusts the local operator and the recorded results. No provider or agent ran. Next, compute a deterministic check directly from a committed fixture and compare it with the submitted result without executing repository code.
+
+## Twelfth checkpoint · Independently checked configuration
+
+[Try the local configuration gate](../README.md#verify-the-configuration-locally). Approve **builtin.config-v1** to have Grand Line validate the committed configuration at both checkpoint and resume. The checkpoint response lists independently verified checks separately from self-reported results. Validation leaves the active policy untouched.
+
+The fixture rejected a claimed pass for a missing file, malformed settings, a 101% reserve and oversized input. Staged and unstaged drift both blocked resume without changing the scenario. Restoring the file and index allowed resume and replay. Formatting, Clippy, deslop-please and the full check passed with 32 Rust tests and two Node tests.
+
+Only this named check runs locally. Other results remain self-reported. The checkout must be trusted and is unlocked during inspection. No agent or provider ran. Next, expose the distinction between computed and reported checks in the read-only capacity view, including older checkpoints with no verification history.

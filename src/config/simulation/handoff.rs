@@ -100,7 +100,8 @@ impl Settings {
             }
         }
         tx.commit()?;
-        Ok(json!({"checkpoint":handoff,"created":inserted==1}))
+        let verified = record.map_or(&[][..], |r| r.verified.as_slice());
+        Ok(json!({"checkpoint":handoff,"created":inserted==1,"verified":verified}))
     }
 
     pub fn resume(

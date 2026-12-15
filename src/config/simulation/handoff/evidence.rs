@@ -1,4 +1,4 @@
-//! Observe one fixed artifact in an explicitly selected local fixture repository.
+//! Observe fixed artifacts in an explicitly selected local fixture repository.
 use super::Result;
 use serde::Deserialize;
 use std::{
@@ -9,7 +9,7 @@ use std::{
 };
 
 const FILE: &str = "grand-line-evidence.json";
-const LIMIT: u64 = 4096;
+pub(super) const CONFIG_CHECK: &str = "builtin.config-v1";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,6 +25,8 @@ pub(super) struct Record {
     pub contract: i64,
     pub gate: String,
     pub checks: Vec<Check>,
+    #[serde(skip)]
+    pub verified: Vec<&'static str>,
     project: String,
     unit: String,
 }
@@ -83,21 +85,9 @@ pub(super) fn inspect(repo: &Path, project: &str, unit: &str) -> Result<Pin> {
         return Err("Expected a Git worktree root".into());
     }
     let head = git(repo, &["rev-parse", "--verify", "HEAD^{commit}"], None)?;
-    let file = repo.join(FILE);
-    let metadata = file
-        .symlink_metadata()
-        .map_err(|_| "Missing evidence file")?;
-    if !metadata.is_file() || metadata.len() > LIMIT {
-        return Err("Expected a regular evidence file up to 4 KiB".into());
-    }
-    let mut bytes = Vec::new();
-    fs::File::open(file)?
-        .take(LIMIT + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > LIMIT {
-        return Err("Evidence exceeds 4 KiB".into());
-    }
-    let record: Record = serde_json::from_slice(&bytes).map_err(|_| "Invalid evidence record")?;
+    let (bytes, blob) = snapshot(repo, &head, FILE, 4096)?;
+    let mut record: Record =
+        serde_json::from_slice(&bytes).map_err(|_| "Invalid evidence record")?;
     if record.project != project
         || record.unit != unit
         || record.checks.is_empty()
@@ -105,13 +95,10 @@ pub(super) fn inspect(repo: &Path, project: &str, unit: &str) -> Result<Pin> {
     {
         return Err("Evidence must record a pass for the requested project and unit".into());
     }
-    let blob = git(repo, &["hash-object", "--stdin"], Some(&bytes))?;
-    let committed = git(repo, &["ls-tree", &head, "--", FILE], None)?;
-    let staged = git(repo, &["ls-files", "--stage", "--", FILE], None)?;
-    if committed != format!("100644 blob {blob}\t{FILE}")
-        || staged != format!("100644 {blob} 0\t{FILE}")
-    {
-        return Err("Evidence differs between HEAD, index and working file".into());
+    if record.checks.iter().any(|check| check.name == CONFIG_CHECK) {
+        let (config, _) = snapshot(repo, &head, "grand-line.toml", crate::config::LIMIT as u64)?;
+        crate::config::validate(&config).map_err(|_| "builtin.config-v1 failed")?;
+        record.verified.push(CONFIG_CHECK);
     }
     if git(repo, &["rev-parse", "--verify", "HEAD^{commit}"], None)? != head {
         return Err("HEAD changed during evidence inspection".into());
@@ -121,4 +108,28 @@ pub(super) fn inspect(repo: &Path, project: &str, unit: &str) -> Result<Pin> {
         base: format!("git:{head}"),
         evidence: blob,
     })
+}
+
+fn snapshot(repo: &Path, head: &str, name: &str, limit: u64) -> Result<(Vec<u8>, String)> {
+    let file = repo.join(name);
+    let metadata = file.symlink_metadata().map_err(|_| "Missing gate input")?;
+    if !metadata.is_file() || metadata.len() > limit {
+        return Err("Expected a regular gate input within the size limit".into());
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(file)?
+        .take(limit + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Err("Gate input exceeds the size limit".into());
+    }
+    let blob = git(repo, &["hash-object", "--stdin"], Some(&bytes))?;
+    let committed = git(repo, &["ls-tree", head, "--", name], None)?;
+    let staged = git(repo, &["ls-files", "--stage", "--", name], None)?;
+    if committed != format!("100644 blob {blob}\t{name}")
+        || staged != format!("100644 {blob} 0\t{name}")
+    {
+        return Err("Gate input differs between HEAD, index and working file".into());
+    }
+    Ok((bytes, blob))
 }
