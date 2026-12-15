@@ -139,3 +139,6 @@ dialog::backdrop{background:#03080dc9}
 #routing #cost{width:6em;margin:0}
 #route-result:not(:empty){padding:10px 0}
 @media(max-width:400px){#reserve{padding:14px}#reserve label,#reserve p{margin-top:8px}}
+#activity li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#activity li div{flex:1 1 145px}
+#activity button{font-size:.88rem;padding:8px}

@@ -30,6 +30,8 @@ The server listens on loopback. Local host readings are real. Projects, agent wo
 
 If a save reply is interrupted, reload the same tab at the same address to compare the request with saved history. The dashboard never resends it automatically. Saved modes keep one pending revision and command per project in browser session storage until answered, dismissed or superseded. Scratch mode and browsers with storage disabled can compare only while the page stays open.
 
+In **Recent changes**, choose **Inspect** beside a revision to open its history and any saved checks. The heading shows how far back you are looking. Closing history keeps the current project and reading position unchanged.
+
 Pick a project and switch to Board or Log Pose, then choose **Save start view**. New tabs at the dashboard root open that project and layout. A project link like [Relay](http://127.0.0.1:4783/#Relay) overrides the project. Open tabs keep their current view.
 
 Under **Provider capacity**, select **Adjust reserve**. Try moving Codex from 20 to 35 points. Its free balance falls from 65 to 50. **Save reserve** changes the local simulation only. Existing allocations keep their original policy and evidence. To restore the starting balance, save 20 again. A competing edit requires **Reload policy** before another change.
@@ -41,6 +43,8 @@ Open **Local host** for machine capacity and Grand Line process memory and write
 **just bench-history** uses Node with built-in `node:sqlite` to exercise ten concurrent readers against a temporary database with 20,000 changes after one decision.
 
 **just walkthrough-test** runs the browser and crash recovery tests in disposable directories. It requires Node with built-in `node:sqlite`, Playwright and its Chromium browser. Use **just bench-browser** to measure warm navigation at 390 and 1280 pixels followed by one minute of visible idle polling. It reports response body bytes, DOM updates and available server process counters. Tests and benchmarks use their own loopback ports and leave the saved run alone.
+
+**just soak-browser** keeps a desktop review open for ten minutes while a phone-sized tab alternates between hidden and visible. It changes Atlas twice per minute, checks that both tabs keep their place in Relay, then restarts the server to verify saved progress. Pass a duration from 1 to 60 minutes with **just soak-browser 1** for a quick run or **just soak-browser 60** for an hour. Each minute reports server counters, SQLite file size and Chromium heap and DOM counts after forced garbage collection. Visibility changes are simulated. The heap figures exclude the rest of the browser process.
 
 ### Run the compiled binary
 

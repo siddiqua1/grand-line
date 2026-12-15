@@ -12,6 +12,7 @@ check:
     node --check tests/recovery.mjs
     node --check tests/bench-walkthrough.mjs
     node --check tests/bench-browser.mjs
+    node --check tests/soak-browser.mjs
     node --check tests/bench-history.mjs
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
@@ -52,3 +53,7 @@ bench-browser:
 bench-history:
     cargo build --release --locked --target-dir target
     node --test tests/bench-history.mjs
+
+soak-browser minutes="10":
+    cargo build --release --locked --target-dir target
+    GRAND_LINE_SOAK_MINUTES={{quote(minutes)}} node --test tests/soak-browser.mjs

@@ -137,7 +137,7 @@ function renderFleet() {
   const project = selected()
   const active = document.activeElement
   const list = active.closest('#activity, #projects, #inbox, #capacity')
-  const position = list && [...list.querySelectorAll('a')].indexOf(active)
+  const position = list && [...list.querySelectorAll('a,button')].indexOf(active)
   renderInbox()
   byId('projects').replaceChildren(...state.projects.map(p => {
     const link = projectLink(p.name, null)
@@ -163,7 +163,14 @@ function renderFleet() {
     link.dataset.event = event.id
     const when = timestamp(event.observed_at)
     when.textContent = when.title
-    row.append(link, when)
+    const project = state.projects.find(p => p.name === event.project)
+    const inspect = button('Inspect r' + event.revision, () => openHistory(project, event))
+    inspect.dataset.event = event.id
+    inspect.setAttribute('aria-label', project.name + ' · ' + inspect.textContent)
+    inspect.setAttribute('aria-haspopup', 'dialog')
+    const change = item('div', null)
+    change.append(link, when)
+    row.append(change, inspect)
     return row
   }))
   byId('capacity').replaceChildren(...Object.entries(state.capacity.balances).map(([provider, pool]) => {
@@ -182,7 +189,7 @@ function renderFleet() {
     return row
   }))
   if (list) {
-    const links = [...list.querySelectorAll('a')]
+    const links = [...list.querySelectorAll('a,button')]
     const target = links.find(link => link.hash === active.hash && link.dataset.event === active.dataset.event)
     const replacement = target || links[position] || links.at(-1) || byId('decisions')
     replacement.focus()
@@ -387,20 +394,28 @@ async function historyPage(workspace, name, through, signal) {
   if (data.workspace !== workspace || data.events[0]?.revision !== through) throw Error()
   return data.events
 }
-function openHistory(project) {
+function openHistory(project, change) {
   const dialog = byId('history')
   const controller = new AbortController()
   const workspace = state.workspace
-  const pages = [project.revision]
+  const through = change?.revision ?? project.revision
+  const pages = [through]
   let page = 0
   const events = byId('events')
   const retry = byId('retry-history')
   events.replaceChildren()
   byId('history-title').textContent = project.name + ' history'
-  byId('history-summary').textContent = 'Through r' + project.revision + ' · ' + project.unread + ' unread when opened'
-  dialog.addEventListener('close', () => controller.abort(), {once:true})
+  byId('history-summary').textContent = 'Through r' + through + ' · ' + project.unread + ' unread in project when opened'
+  dialog.addEventListener('close', () => {
+    controller.abort()
+    if (change && !dialog.open && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      const trigger = document.querySelector('#activity button[data-event="' + change.id + '"]')
+      const target = trigger || byId('recent')
+      target.focus()
+    }
+  }, {once:true})
   dialog.dataset.project = project.name
-  dialog.dataset.revision = project.revision
+  dialog.dataset.revision = through
   dialog.showModal()
   updateHistoryNotice()
   async function load(index) {
@@ -417,6 +432,10 @@ function openHistory(project) {
       page = index
       const last = rows.at(-1).revision
       events.replaceChildren(...rows.map(event => historyRow(project, event)))
+      if (change && page === 0) {
+        const detail = events.querySelector('li:first-child details')
+        if (detail) detail.open = true
+      }
       events.scrollTop = 0
       if (document.activeElement === document.body) events.focus({preventScroll:true})
       status.textContent = 'Showing r' + pages[page] + ' through r' + last
