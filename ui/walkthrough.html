@@ -10,14 +10,15 @@
 <body>
 <header><strong><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor"/><path d="M24 6 19 19 8 26 13 13Z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="#102126"/></svg>Grand Line</strong><span>Simulated work · <span id="storage">Local walkthrough</span></span><span id="host"></span></header>
 <main>
-<div class="row"><h1>Fleet overview</h1><button id="jump">Inbox</button><button id="refresh">Refresh</button></div>
+<div class="row"><h1 id="overview" tabindex="-1">Fleet overview</h1><button id="jump">Inbox</button><button id="refresh" title="Refresh"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg><span>Refresh</span></button></div>
 <p role="status" id="status">Opening local workspace…</p>
 <button id="reload" hidden>Reload walkthrough</button>
 <nav aria-label="Projects" id="projects"></nav>
 <div class="layout">
-<section tabindex="-1" id="focus" aria-label="Project">
+<section tabindex="-1" id="focus" aria-labelledby="project-title">
 <div id="notice" hidden><p role="alert" id="reason"></p><button id="latest">Review latest</button></div>
 <div id="review"></div>
+<div class="shortcuts"><button id="fleet">Fleet overview</button><button id="return">Decision inbox</button></div>
 </section>
 <aside>
 <section id="decisions" tabindex="-1" aria-labelledby="inbox-title"><h2 id="inbox-title">Decision inbox</h2><ol id="inbox"></ol></section>

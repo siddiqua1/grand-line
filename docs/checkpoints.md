@@ -283,3 +283,11 @@ Board and Log Pose now show the same five nodes from Rust. A prototype feeds a d
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. Rust checks cover dependency ordering, missing evidence and the correct blocker for each project. **just walkthrough-test** verified the failing observation, preserved the inspected node when switching views, cleared its details on reopening and confirmed the passing revision. The desktop graph was also inspected in a Chromium screenshot.
 
 The graph projects the fixed local workflow. General graph editing and distributed worker scheduling remain outside this demo. Next, check the whole dashboard at phone and desktop widths and reduce friction in the return flow.
+
+## Thirty-fifth checkpoint · Returning to a decision on a phone
+
+Opening a project now aligns its title with the top of the screen. Decisions and results precede graph details. Narrow screens have shortcuts back to the fleet and Inbox. Refresh retains an accessible name when presented as an icon.
+
+Chromium screenshots at 390 and 1280 pixels exposed a wrapped toolbar and choices pushed below the desktop viewport. A 320-pixel Inbox visit could hide the project heading above the viewport. After the changes, the desktop showed both choices and a 320 × 640 Atlas review showed the title, checks and reopen control together. **just walkthrough-test** now checks those bounds for Relay at 320 × 720 and verifies shortcut focus. Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests.
+
+This is viewport and keyboard evidence. Physical Android testing and timed user triage remain open. Next, clarify update age across sessions and show when displayed data may be stale.

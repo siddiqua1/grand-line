@@ -54,13 +54,9 @@ function projectLink(name, label) {
   const link = item('a', label)
   link.href = '#' + name
   link.onclick = () => {
-    if (location.hash === link.hash) focusProject()
+    if (location.hash === link.hash) jumpTo('focus')
   }
   return link
-}
-function focusProject() {
-  byId('focus').focus({preventScroll: true})
-  byId('focus').scrollIntoView({block: 'nearest'})
 }
 function eventLabel(name, event, choice) {
   const labels = {prototype: 'sample ready', paused: 'paused', resumed: 'resumed', reopened: 'decision reopened'}
@@ -186,7 +182,9 @@ function renderReview(project) {
   const {name, revision, choice, paused, evidence} = project
   const scenario = scenarios[name]
   const head = item('div', null, 'row')
-  head.append(item('h2', name + ' · r' + revision), action(paused ? 'Resume' : 'Pause', project, paused ? 'resume' : 'pause'))
+  const title = item('h2', name + ' · r' + revision)
+  title.id = 'project-title'
+  head.append(title, action(paused ? 'Resume' : 'Pause', project, paused ? 'resume' : 'pause'))
   const reading = project.unread ? action('Mark as read', project, 'seen') : item('small', 'Read through r' + revision)
   reading.id = 'reading'
   head.append(reading)
@@ -205,7 +203,7 @@ function renderReview(project) {
   detail.open = review?.name === name && !!focus.querySelector('.inputs[open]')
   routing.open = review?.name === name && !!focus.querySelector('.allocation[open]')
   review = project
-  focus.replaceChildren(head, routing, toggle, tasks, detail, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
+  focus.replaceChildren(head, item('h3', scenario.question), item('p', scenario.requirement, 'requirement'))
   if (evidence) {
     const results = item('div', null, 'results')
     results.append(item('strong', evidence.checks.filter(c => c.passed).length + ' of ' + evidence.checks.length + ' checks passed'), item('small', 'Local sample · decision r' + project.decision_revision))
@@ -229,6 +227,7 @@ function renderReview(project) {
     })
     focus.append(choices)
   }
+  focus.append(detail, routing, toggle, tasks)
   updateControls()
 }
 function updateControls() {
@@ -318,11 +317,18 @@ window.addEventListener('hashchange', () => {
   if (!state) return
   renderFleet()
   renderReview(selected())
-  focusProject()
+  jumpTo('focus')
 })
 byId('reload').onclick = () => location.reload()
-byId('latest').onclick = () => { renderReview(selected()); focusProject() }
-byId('jump').onclick = () => byId('decisions').focus()
+byId('latest').onclick = () => { renderReview(selected()); jumpTo('focus') }
+function jumpTo(id) {
+  const target = byId(id)
+  target.focus({preventScroll: true})
+  target.scrollIntoView({block: 'start'})
+}
+byId('jump').onclick = () => jumpTo('decisions')
+byId('fleet').onclick = () => jumpTo('overview')
+byId('return').onclick = () => jumpTo('decisions')
 byId('refresh').onclick = () => sync()
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) poll?.abort()

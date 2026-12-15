@@ -77,3 +77,30 @@ main>.row h1{margin-right:auto}
 #capacity a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;margin-top:4px;border-bottom:1px solid var(--line);font-size:.93rem}
 #capacity a:hover{color:var(--mint);text-decoration:underline}
 @media(max-width:480px){.board{grid-template-columns:1fr 1fr}.board button,.board button:nth-child(-n+2){grid-column:span 1}.board button:last-child{grid-column:span 2}}
+#refresh{display:flex;align-items:center;gap:8px}
+#refresh span{color:inherit;font-size:inherit}
+#status{margin-top:6px}
+#project-title{margin-right:auto}
+#review>.row{gap:8px}
+#review h3{margin:14px 0 4px}
+#decisions,#overview{scroll-margin:12px}
+.shortcuts{display:none}
+@media(max-width:850px){
+  .shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .shortcuts button{flex:1;padding-inline:8px}
+}
+@media(max-width:650px){
+  main>.row{gap:6px}
+  #refresh{justify-content:center;width:44px;padding:0}
+  #refresh span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #jump,#review>.row button{padding-inline:10px}
+  #status{font-size:.875rem}
+  #review h2{font-size:1.05rem}
+  #review>.row button{font-size:.9rem}
+  header{padding-block:10px;gap:3px}
+}
+@media(max-width:370px){
+  h1{font-size:1.1rem}
+  #jump{font-size:.9rem}
+  #project-title{flex-basis:100%}
+}
