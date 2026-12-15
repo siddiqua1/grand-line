@@ -6,11 +6,27 @@ function node(tag, text, style) {
   return element
 }
 
+function writeSize(bytes, suffix) {
+  if (!Number.isFinite(bytes)) return 'unavailable'
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+  let index = 0
+  while (bytes >= 1024 && index < units.length - 1) {
+    bytes /= 1024
+    index++
+  }
+  return Number(bytes.toFixed(1)) + ' ' + units[index] + suffix
+}
+
 function drawHost(host) {
   const space = bytes => Number.isFinite(bytes) ? (bytes / 2 ** 30).toFixed(1) + ' GiB available' : 'unavailable'
   field('cpu').textContent = 'CPU ' + (Number.isFinite(host?.cpu_percent) ? host.cpu_percent + '%' : 'unavailable')
   field('memory').textContent = 'RAM ' + space(host?.memory_available_bytes)
   field('disk').textContent = 'Disk ' + space(host?.disk_available_bytes)
+  const rss = bytes => Number.isFinite(bytes) ? (bytes / 2 ** 20).toFixed(1) + ' MiB' : 'unavailable'
+  field('rss').textContent = 'RSS ' + rss(host?.process_rss_bytes)
+  field('peak').textContent = 'Peak ' + rss(host?.process_peak_rss_bytes)
+  field('writes').textContent = 'Writes ' + writeSize(host?.process_write_bytes_since_baseline, ' since first sample')
+  field('rate').textContent = 'Write rate ' + writeSize(host?.process_write_bytes_per_second, '/s')
 }
 
 function probeStatus(probe) {

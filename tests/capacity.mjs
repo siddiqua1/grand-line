@@ -12,7 +12,9 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   })
   const source = readFileSync(new URL('../ui/capacity.js', import.meta.url), 'utf8')
   const report = {
-    host: { cpu_percent: null, memory_available_bytes: 2 ** 31, disk_available_bytes: 0 },
+    host: { cpu_percent: null, memory_available_bytes: 2 ** 31, disk_available_bytes: 0,
+      process_rss_bytes: 3 * 2 ** 20, process_peak_rss_bytes: 5 * 2 ** 20,
+      process_write_bytes_since_baseline: 8192, process_write_bytes_per_second: null },
     simulation: '<test>', active_revision: 2,
     pending_handoffs: [{project: 'Atlas', unit: 'scan', revision: 1, git: true, contract: 4,
       policy_preview: {policy: 2, role: 'implementation', source: 'antigravity', blocker: null,
@@ -79,10 +81,16 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.equal(fields.cpu.textContent, 'CPU unavailable')
   assert.equal(fields.memory.textContent, 'RAM 2.0 GiB available')
   assert.equal(fields.disk.textContent, 'Disk 0.0 GiB available')
+  assert.equal(fields.rss.textContent, 'RSS 3.0 MiB')
+  assert.equal(fields.peak.textContent, 'Peak 5.0 MiB')
+  assert.equal(fields.writes.textContent, 'Writes 8 KiB since first sample')
+  assert.equal(fields.rate.textContent, 'Write rate unavailable')
+  report.host.process_write_bytes_per_second = 0
   report.host.cpu_percent = 0
   await tick()
   assert.equal(fields.cpu.textContent, 'CPU 0%')
   assert.equal(fields.projects.children[0], project)
+  assert.equal(fields.rate.textContent, 'Write rate 0 B/s')
   available = false
   await tick()
   assert.match(fields.signal.textContent, /stale/)
@@ -90,6 +98,10 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   assert.match(cli(), /status stale/)
   assert.equal(fields.cpu.textContent, 'CPU unavailable')
   assert.equal(fields.memory.textContent, 'RAM unavailable')
+  assert.equal(fields.rss.textContent, 'RSS unavailable')
+  assert.equal(fields.writes.textContent, 'Writes unavailable')
+  assert.equal(fields.rate.textContent, 'Write rate unavailable')
+  report.host.process_write_bytes_per_second = 1536
   assert.equal(policyPreview(), undefined)
   assert.match(fields.pending.children[0].children[1].textContent, /refresh to review/)
   assert.equal(preview(), undefined)
@@ -97,6 +109,7 @@ test('capacity view distinguishes reserve shortfalls, fallback and stale data', 
   await tick()
   assert.match(cli(), /version check passed/)
   assert.equal(fields.cpu.textContent, 'CPU 0%')
+  assert.equal(fields.rate.textContent, 'Write rate 1.5 KiB/s')
   report.probes.codex = {state: 'unknown'}
   await tick()
   assert.match(cli(), /CLI unknown/)

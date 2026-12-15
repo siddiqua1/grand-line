@@ -1223,11 +1223,15 @@ fn host_snapshot_is_aggregate_only_and_leaves_workspace_empty() {
     assert!(output.status.success());
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     let fields = report.as_object().unwrap();
-    assert_eq!(fields.len(), 3);
+    assert_eq!(fields.len(), 7);
     for key in [
         "cpu_percent",
         "memory_available_bytes",
         "disk_available_bytes",
+        "process_rss_bytes",
+        "process_peak_rss_bytes",
+        "process_write_bytes_since_baseline",
+        "process_write_bytes_per_second",
     ] {
         assert!(fields[key].is_null() || fields[key].is_u64());
     }

@@ -22,7 +22,7 @@ h3{margin:0;text-transform:capitalize}
 button{padding:8px 12px}
 #stamp{font:var(--mono)}
 .host{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 0;border-block:1px solid var(--line);font-variant-numeric:tabular-nums}
-.host b{color:var(--mint)}
+.host + .host{border-top:0}.host b{color:var(--mint)}
 </style>
 </head>
 <body>
@@ -30,6 +30,7 @@ button{padding:8px 12px}
 <div class="row"><small>GRAND LINE &nbsp; / &nbsp; CAPACITY SIMULATION</small><button id="refresh" class="soft">Refresh</button></div>
 <h1 id="scenario">Loading scenario…</h1>
 <div class="host" role="group" aria-label="Server resources"><b>Local host</b><span id="cpu">CPU unavailable</span><span id="memory">RAM unavailable</span><span id="disk">Disk unavailable</span></div>
+<div class="host" role="group" aria-label="Grand Line server process"><b>Grand Line</b><span id="rss">RSS unavailable</span><span id="peak">Peak unavailable</span><span id="writes">Writes unavailable</span><span id="rate">Write rate unavailable</span></div>
 <p>Each provider starts with 100 synthetic points. Host readings are live. It never checks your subscription or spends quota.</p>
 <div class="row"><span role="status" id="signal">Connecting…</span><small id="stamp"></small></div>
 <p>Run <code>grand-line doctor --save</code> to update local CLI checks or <code>grand-line doctor --save codex</code> to check just Codex. Results expire after 15 minutes. A passing version check does not confirm login or quota.</p>

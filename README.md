@@ -119,7 +119,9 @@ Reassessment approves the active routing order for this handoff and lists provid
 
 Run **cargo run -- host** for a one-time JSON snapshot. On Linux the capacity dashboard also reads aggregate CPU utilization, available RAM and space available to the current user on the working directory’s filesystem. CPU excludes idle and I/O wait. It needs two samples between 200 milliseconds and 30 seconds apart. The CLI waits 250 milliseconds. The dashboard normally gets its first percentage on the second refresh.
 
-The server keeps one CPU baseline in memory and reads counters only on report requests. No samples enter SQLite. Missing readings and unsupported platforms show unavailable, represented by JSON null. Linux counters can reflect a broader host than a container’s resource limits. These values do not change simulated allocations.
+The **Grand Line** row shows the dashboard server’s current and peak resident memory (RSS), Linux storage writes since the first successful sample and the average write rate between samples. The standalone command measures its own short-lived process. Write totals exclude earlier launcher and startup activity and reset when the server restarts. Linux process accounting can include reaped children. It cannot measure physical SSD wear or writes by separate CLI processes.
+
+The server keeps CPU and write baselines in memory and reads counters only on report requests. No samples enter SQLite. Missing readings and unsupported platforms show unavailable, represented by JSON null. Linux counters can reflect a broader host than a container’s resource limits. These values do not change simulated allocations.
 
 ### Check local CLI availability
 

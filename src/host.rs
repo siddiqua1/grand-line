@@ -1,4 +1,4 @@
-//! Aggregate host counters only. Each server keeps one CPU baseline in memory.
+//! Host and process counters. Only the latest CPU and write baselines stay in memory.
 use serde::Serialize;
 
 #[derive(Default, Serialize)]
@@ -6,6 +6,10 @@ pub struct Snapshot {
     cpu_percent: Option<u8>,
     memory_available_bytes: Option<u64>,
     disk_available_bytes: Option<u64>,
+    process_rss_bytes: Option<u64>,
+    process_peak_rss_bytes: Option<u64>,
+    process_write_bytes_since_baseline: Option<u64>,
+    process_write_bytes_per_second: Option<u64>,
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -33,7 +37,9 @@ mod linux {
 
     #[derive(Default)]
     pub struct Monitor {
-        previous: Option<(Instant, [u64; 8])>,
+        cpu: Option<(Instant, [u64; 8])>,
+        writes: Option<(Instant, u64)>,
+        write_baseline: Option<u64>,
     }
 
     fn counters(input: &str) -> Option<[u64; 8]> {
@@ -49,10 +55,10 @@ mod linux {
         Some(values)
     }
 
-    fn available(input: &str) -> Option<u64> {
+    fn memory(input: &str, key: &str) -> Option<u64> {
         let mut fields = input
             .lines()
-            .find_map(|line| line.strip_prefix("MemAvailable:"))?
+            .find_map(|line| line.strip_prefix(key))?
             .split_whitespace();
         let kib = fields.next()?.parse::<u64>().ok()?;
         if fields.next()? != "kB" || fields.next().is_some() {
@@ -71,24 +77,52 @@ mod linux {
         Some(text)
     }
 
+    fn write_bytes(input: &str) -> Option<u64> {
+        input
+            .lines()
+            .find_map(|line| line.strip_prefix("write_bytes:"))?
+            .trim()
+            .parse()
+            .ok()
+    }
+
+    fn interval<T: Copy>(
+        baseline: &mut Option<(Instant, T)>,
+        now: Instant,
+        sample: Option<T>,
+    ) -> Option<(T, T, Duration)> {
+        if let Some((then, _)) = baseline
+            && sample.is_some()
+            && now.duration_since(*then) < Duration::from_millis(200)
+        {
+            return None;
+        }
+        let (then, prior) = std::mem::replace(baseline, sample.map(|value| (now, value)))?;
+        let elapsed = now.duration_since(then);
+        if elapsed > Duration::from_secs(30) {
+            return None;
+        }
+        Some((prior, sample?, elapsed))
+    }
+
     impl Monitor {
+        // An exec launcher can contribute writes before Grand Line starts.
+        fn written(&mut self, bytes: Option<u64>) -> Option<u64> {
+            let current = bytes?;
+            current.checked_sub(*self.write_baseline.get_or_insert(current))
+        }
+
+        fn write_rate(&mut self, now: Instant, bytes: Option<u64>) -> Option<u64> {
+            let (prior, current, elapsed) = interval(&mut self.writes, now, bytes)?;
+            let delta = u128::from(current.checked_sub(prior)?);
+            u64::try_from(delta * 1_000_000_000 / elapsed.as_nanos()).ok()
+        }
+
         fn utilization(&mut self, now: Instant, sample: Option<[u64; 8]>) -> Option<u8> {
-            let next = sample.map(|values| (now, values));
-            let Some((then, prior)) = self.previous else {
-                self.previous = next;
-                return None;
-            };
-            let elapsed = now.duration_since(then);
-            if sample.is_some() && elapsed < Duration::from_millis(200) {
-                return None;
-            }
-            self.previous = next;
-            if elapsed > Duration::from_secs(30) {
-                return None;
-            }
+            let (prior, current, _) = interval(&mut self.cpu, now, sample)?;
             let mut total = 0u128;
             let mut busy = 0u128;
-            for (index, (end, start)) in sample?.into_iter().zip(prior).enumerate() {
+            for (index, (end, start)) in current.into_iter().zip(prior).enumerate() {
                 let delta = u128::from(end.checked_sub(start)?);
                 total += delta;
                 if index != 3 && index != 4 {
@@ -100,9 +134,18 @@ mod linux {
 
         pub fn sample(&mut self) -> Snapshot {
             let cpu = read("/proc/stat", 512).as_deref().and_then(counters);
+            let status = read("/proc/self/status", 4096);
+            let writes = read("/proc/self/io", 1024).as_deref().and_then(write_bytes);
+            let now = Instant::now();
             Snapshot {
-                cpu_percent: self.utilization(Instant::now(), cpu),
-                memory_available_bytes: read("/proc/meminfo", 4096).as_deref().and_then(available),
+                cpu_percent: self.utilization(now, cpu),
+                process_rss_bytes: status.as_deref().and_then(|s| memory(s, "VmRSS:")),
+                process_peak_rss_bytes: status.as_deref().and_then(|s| memory(s, "VmHWM:")),
+                process_write_bytes_since_baseline: self.written(writes),
+                process_write_bytes_per_second: self.write_rate(now, writes),
+                memory_available_bytes: read("/proc/meminfo", 4096)
+                    .as_deref()
+                    .and_then(|s| memory(s, "MemAvailable:")),
                 disk_available_bytes: rustix::fs::statvfs(".")
                     .ok()
                     .and_then(|s| s.f_bavail.checked_mul(s.f_frsize)),
@@ -157,14 +200,55 @@ mod linux {
         }
 
         #[test]
+        fn process_counters_distinguish_rss_peak_and_storage_writes() {
+            let status = "VmSize: 128 kB\nVmHWM: 32 kB\nVmRSS: 12 kB";
+            assert_eq!(memory(status, "VmRSS:"), Some(12288));
+            assert_eq!(memory(status, "VmHWM:"), Some(32768));
+            assert_eq!(write_bytes("wchar: 4096\ncancelled_write_bytes: 512"), None);
+            assert_eq!(
+                write_bytes("wchar: 4096\nwrite_bytes: 1024\ncancelled_write_bytes: 512"),
+                Some(1024)
+            );
+        }
+
+        #[test]
+        fn write_total_excludes_launch_and_never_reports_missing_data_as_zero() {
+            let mut monitor = Monitor::default();
+            assert_eq!(monitor.written(None), None);
+            assert_eq!(monitor.written(Some(55000000)), Some(0));
+            assert_eq!(monitor.written(None), None);
+            assert_eq!(monitor.written(Some(55004096)), Some(4096));
+            assert_eq!(monitor.written(Some(10)), None);
+        }
+
+        #[test]
+        fn write_rate_uses_elapsed_time_and_restarts_after_gaps() {
+            let mut monitor = Monitor::default();
+            let start = Instant::now();
+            let mut rate = |ms, bytes| monitor.write_rate(start + Duration::from_millis(ms), bytes);
+            assert_eq!(rate(0, Some(100)), None);
+            assert_eq!(rate(50, Some(200)), None);
+            assert_eq!(rate(500, Some(1124)), Some(2048));
+            assert_eq!(rate(1500, Some(1124)), Some(0));
+            assert_eq!(rate(2500, Some(0)), None);
+            assert_eq!(rate(3500, None), None);
+            assert_eq!(rate(4500, Some(500)), None);
+            assert_eq!(rate(36000, Some(900)), None);
+            assert_eq!(rate(38000, Some(1100)), Some(100));
+        }
+
+        #[test]
         fn memory_uses_available_and_rejects_invalid_units_and_overflow() {
             assert_eq!(
-                available("MemFree: 10 kB\nMemAvailable: 42 kB"),
+                memory("MemFree: 10 kB\nMemAvailable: 42 kB", "MemAvailable:"),
                 Some(43008)
             );
-            assert_eq!(available("MemAvailable: 0 kB"), Some(0));
-            assert_eq!(available("MemAvailable: 42 MB"), None);
-            assert_eq!(available("MemAvailable: 18446744073709551615 kB"), None);
+            assert_eq!(memory("MemAvailable: 0 kB", "MemAvailable:"), Some(0));
+            assert_eq!(memory("MemAvailable: 42 MB", "MemAvailable:"), None);
+            assert_eq!(
+                memory("MemAvailable: 18446744073709551615 kB", "MemAvailable:"),
+                None
+            );
         }
     }
 }

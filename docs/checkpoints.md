@@ -187,3 +187,11 @@ These checks are advisory and do not establish login or quota. No live provider 
 A local CLI run returned all three metrics. A disposable workspace stayed empty after the command. Tests covered guest and wait accounting, counter regression, missing data, long gaps, invalid units, zero readings and reconnects. Changes to host readings alone preserved the existing project list. Formatting, Clippy, deslop-please and the full check passed with 48 Rust tests and two Node tests.
 
 Other operating systems report unavailable. Linux host figures may exceed a container’s limits. No provider or agent ran. Next, measure the control plane’s own resident memory and write activity separately from host totals without retaining a sample log.
+
+## Twenty-third checkpoint · Grand Line process footprint
+
+[Inspect process counters](../README.md#inspect-local-host-resources) alongside the Linux host readings. The capacity view separates current and peak resident memory, cumulative storage writes and average bytes per second. Baselines remain in memory. A disconnected dashboard clears the readings.
+
+A Cargo launch showed earlier build writes in the raw counter. The same binary launched directly reported zero. Subtracting the first successful sample excluded that activity. Tests covered the launch offset, irregular intervals, resets, stale and missing samples, zero writes, unit formatting and disconnect recovery. Formatting, Clippy, deslop-please and the full check passed with 51 Rust tests and two Node tests.
+
+This measures one process from its first sample. Startup writes and other CLI processes are outside that window. The one-shot CLI run is not a server benchmark. No agent or provider ran. Next, measure repeated read-only reports against a disposable populated workspace and check whether polling changes the database or grows process memory.
