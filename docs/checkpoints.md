@@ -259,3 +259,11 @@ Each new demo database generates a persistent random identifier. The server chec
 Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. **just walkthrough-test** switched the server between two directories with Atlas at revision one. A submission from the original tab left the second database untouched. Background refresh detected the return to the original workspace. Restarting in the same directory preserved decisions.
 
 The identifier protects against accidental cross-workspace writes. A database copy inherits the identifier. The demo remains loopback-only. Next, make a fresh walkthrough easier to launch without replacing a saved run.
+
+## Thirty-second checkpoint · A fresh session
+
+**just walkthrough-scratch** uses an in-memory SQLite workspace. Reloading the page keeps the current answers until the server stops. **just walkthrough** still resumes the saved database. The dashboard and startup line identify the storage mode.
+
+Formatting, Clippy, deslop-please and **just check** passed with 57 Rust and two Node tests. Both recipes resolved to the expected commands in a dry run. **just walkthrough-test** launched the compiled binary in both modes, saved a temporary decision, reloaded the page, restarted into an empty session and verified the original SQLite file was byte-for-byte unchanged. Resuming the saved run restored Atlas at revision five.
+
+Temporary work ends with the process. The modes share one loopback port so only one runs at a time. Next, explain routing and reserves at the project level using the allocator’s saved evidence.

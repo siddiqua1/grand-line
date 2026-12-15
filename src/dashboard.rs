@@ -6,12 +6,17 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 const HOST: &str = "127.0.0.1:4783";
 
-pub fn run() -> Outcome {
+pub fn run(args: &[String]) -> Outcome {
+    let (path, mode) = match args {
+        [] => ("grand-line-walkthrough.sqlite", "saved locally"),
+        [flag] if flag == "--scratch" => (":memory:", "temporary, discarded on exit"),
+        _ => return Err("usage: grand-line walkthrough [--scratch]".into()),
+    };
     let server = Server::http(HOST)?;
-    let mut db = Walkthrough::open(Path::new("grand-line-walkthrough.sqlite"))?;
+    let mut db = Walkthrough::open(Path::new(path))?;
     let mut monitor = Monitor::default();
     monitor.sample();
-    println!("Grand Line walkthrough at http://{HOST}/ · simulated work only");
+    println!("Grand Line walkthrough at http://{HOST}/ · {mode} · simulated work only");
     for request in server.incoming_requests() {
         handle(request, &mut db, &mut monitor);
     }

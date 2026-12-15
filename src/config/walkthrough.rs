@@ -214,6 +214,6 @@ fn snapshot(tx: &Transaction<'_>) -> Result<Value> {
             "choice":row.get::<_,Option<u8>>(4)?,"observed_at":row.get::<_,i64>(5)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(
-        json!({"workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
+        json!({"temporary":tx.path() == Some(""), "workspace":workspace_id(tx)?,"projects":projects,"activity":activity,"capacity":capacity}),
     )
 }

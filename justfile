@@ -25,6 +25,9 @@ bench-poll:
 walkthrough:
     cargo run --locked -- walkthrough
 
+walkthrough-scratch:
+    cargo run --locked -- walkthrough --scratch
+
 walkthrough-test:
     cargo build --locked --target-dir target
     node --test tests/walkthrough.mjs

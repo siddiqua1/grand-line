@@ -12,8 +12,8 @@ const origin = 'http://127.0.0.1:4783'
 test('walkthrough keeps the winning answer across a stale tab and server restart', {timeout: 30000}, async t => {
   const cwd = mkdtempSync(resolve('target/walkthrough-'))
   let child
-  async function start(directory = cwd) {
-    child = spawn(resolve('target/debug/grand-line'), ['walkthrough'], { cwd: directory })
+  async function start(directory = cwd, ...options) {
+    child = spawn(resolve('target/debug/grand-line'), ['walkthrough', ...options], { cwd: directory })
     const [line] = await once(child.stdout, 'data', {signal: AbortSignal.timeout(3000)})
     assert.match(String(line), /Grand Line walkthrough/)
   }
@@ -174,5 +174,24 @@ test('walkthrough keeps the winning answer across a stale tab and server restart
   await stale.clock.fastForward(5000)
   await stale.getByText('Atlas · r5').waitFor()
   assert.equal(await stale.locator('#notice').isVisible(), false)
+  await stop()
+  const saved = readFileSync(path)
+  await start(cwd, '--scratch')
+  await page.goto(origin)
+  await page.getByText(/Temporary · discarded/).waitFor()
+  await page.getByRole('button', {name: /Prefix index/}).click()
+  await page.getByText(/Applied for this session/).waitFor()
+  await page.reload()
+  await page.getByText('Atlas · r2').waitFor()
+  await stop()
+  await start(cwd, '--scratch')
+  await page.reload()
+  await page.getByText('Atlas · r1').waitFor()
+  await stop()
+  assert.deepEqual(readFileSync(path), saved)
+  await start()
+  await page.reload()
+  await page.getByText('Saved on this machine').waitFor()
+  await page.getByText('Atlas · r5').waitFor()
   assert.deepEqual(errors, [])
 })

@@ -197,6 +197,7 @@ function showState(next, background, message) {
   const changed = !state || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
   const recovered = offline
   state = next
+  byId('storage').textContent = next.temporary ? 'Temporary · discarded on server exit' : 'Saved on this machine'
   offline = false
   renderHost()
   if (changed || !background) renderFleet()
@@ -234,7 +235,7 @@ async function sync(payload, background = false) {
     if (!reply.ok) throw Error()
     const next = await reply.json()
     if (controller.signal.aborted) return
-    showState(next, background, conflict ? 'Action declined. Review the latest revision. ' : payload ? 'Saved locally. ' : '')
+    showState(next, background, conflict ? 'Action declined. Review the latest revision. ' : payload ? (next.temporary ? 'Applied for this session. ' : 'Saved locally. ') : '')
   } catch {
     if (controller.signal.aborted) return
     offline = true
