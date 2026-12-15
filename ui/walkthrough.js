@@ -74,6 +74,7 @@ function renderInbox() {
     const failure = p.evidence?.checks.find(check => !check.passed)
     const reason = p.choice === null ? scenarios[p.name].question : failure?.criterion || 'Review the current criteria and choose again.'
     link.append(item('small', reason))
+    if (failure) link.append(item('small', failure.observed, 'failed'))
     row.append(link)
     return row
   })
@@ -141,15 +142,17 @@ function renderFleet() {
   byId('projects').replaceChildren(...state.projects.map(p => {
     const link = projectLink(p.name, null)
     if (p === project) link.setAttribute('aria-current', 'true')
-    const style = p.paused && p.choice === null ? 'muted' : p.evidence?.passed ? '' : 'pending'
+    const failure = p.evidence?.checks.find(check => !check.passed)
+    const style = failure ? 'failed' : p.paused ? 'muted' : p.evidence ? '' : 'pending'
     link.append(item('strong', p.name), item('span', scenarios[p.name].goal), item('b', phase(p), style))
+    if (failure) link.append(item('small', failure.observed, 'failed'))
     if (p.evidence) {
       const result = item('small', (newResult(p) ? 'New result' : 'Last result') + ' · r' + p.decision_revision + ' · ')
       result.append(timestamp(p.checked_at))
       link.append(result)
-    }
+    } else link.append(item('small', 'No current result'))
     const latest = eventLabel(p.name, p.latest, p.choice)
-    const change = item('small', (p.unread ? p.unread + ' new · ' : '') + latest)
+    const change = item('small', (p.unread ? p.unread + ' unread · ' : '') + latest)
     if (!p.evidence || p.latest !== 'chosen') change.append(' · ', timestamp(p.updated))
     link.append(change)
     return link

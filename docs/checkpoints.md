@@ -445,3 +445,11 @@ The balances are illustrative. No provider was contacted and existing work is ne
 Six Rust cases compared preview outcomes and skipped providers with actual simulated claims, including exact boundaries. Chromium verified four explicit checks with no background routing requests, no POSTs and unchanged SQLite bytes and modification time. A 320 × 568 screenshot initially showed the answer below the fold. The result now scrolls into view while the check button retains focus. Formatting, Clippy, deslop-please, **just check** (63 Rust and two Node tests) and **just walkthrough-test** (16 Chromium cases and recovery) passed.
 
 The preview covers a single hypothetical task. It does not reserve funds or predict live quota availability. Next, evaluate the return workflow as a whole with mixed results, saved reservations, a project correction and a clean browser after restart.
+
+## Fifty-fifth checkpoint · One return workflow across restart
+
+The fleet shows a failed observation directly on the project card. The inbox puts the observed outcome beside the requirement. A project with activity and no valid result says so explicitly. New results and unread activity have separate labels. Reviewed the initial catch-up at 390 and 1280 pixels. All three outcomes fit the first 390 × 800 viewport. Extra scroll padding keeps the keyboard focus outline inside the phone viewport.
+
+The combined browser test now follows Relay's 95-second delay to its graph blocker, fixes the decision, marks it read, saves Relay in Log Pose, previews a blocked 15-point worker and reserves 71 Codex points. After forced termination and restart, a fresh desktop browser opened the saved graph, showed 14 Codex points free, kept only Atlas in the inbox and retained both Relay outcomes in History. No claim changed. The standard database stayed byte-identical. Formatting, Clippy, deslop-please, **just check** (63 Rust and two Node tests) and **just walkthrough-test** (16 Chromium cases and recovery) passed.
+
+This exercises two browser contexts on one host. It does not measure human catch-up time or test Android hardware. Next, check whether background tabs and idle visible dashboards incur unnecessary CPU, data transfer or storage writes during longer sessions.

@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#0b131b;--panel:#121e28;--line:#31404e;--mint:#74e5c3;--muted:#adc0cd;font:16px/1.5 system-ui,sans-serif;color:#eff6fb;background:var(--bg)}
+:root{scroll-padding-block:8px;color-scheme:dark;--bg:#0b131b;--panel:#121e28;--line:#31404e;--mint:#74e5c3;--muted:#adc0cd;font:16px/1.5 system-ui,sans-serif;color:#eff6fb;background:var(--bg)}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,ol{margin:0}
 header,.row,.tabs,header strong{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
@@ -19,6 +19,7 @@ nav a{display:flex;flex-direction:column;gap:6px}
 nav strong{font-size:1.15rem}
 [aria-current],[aria-pressed=true]{border-color:var(--mint);background:#162f32}
 .pending,summary{color:#ffca82}
+.failed{color:#ffaba5}
 button,summary,a{cursor:pointer;font:inherit}
 a{text-decoration:none;color:inherit}
 li a:hover{text-decoration:underline}
@@ -28,7 +29,7 @@ button:hover:enabled,nav a:hover{border-color:var(--mint)}
 :focus-visible{outline:3px solid #ffcb76;outline-offset:3px}
 p,small,nav span,button span{color:var(--muted);display:block}
 small,button span,b{font-size:.88rem}
-nav span{flex:1}
+nav small:last-child{margin-top:auto}
 .tabs{margin:18px 0}
 .choices{grid-template-columns:1fr 1fr}
 .workflow button{font-size:.93rem;line-height:1.4;padding:10px 6px;min-width:0}
