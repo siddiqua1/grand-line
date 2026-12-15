@@ -325,3 +325,11 @@ A local probe saw response headers arrive promptly while the body sometimes foll
 **just bench-walkthrough** measured 0.25 ms median, 0.46 ms p95 and 0.68 ms p99 for 1,000 sequential snapshot fetches including JSON parsing. Peak server RSS was 6,971,392 bytes with zero additional process write bytes. A new test checked response boundaries and headers for JavaScript, a missing route and JSON on one connection. Formatting, Clippy, deslop-please, **just check** (58 Rust and two Node tests) and **just walkthrough-test** passed.
 
 Next, verify that a larger history and concurrent clients preserve responsiveness and low idle write volume.
+
+## Fortieth checkpoint · A busy project with an old decision
+
+The latest decision lookup now has a partial SQLite index covering only chosen answers. **just bench-history** seeds one local answer followed by 20,000 pause and resume events in a single fixture transaction. It restarts the release server and runs five snapshot readers alongside five project history readers, each making 25 sequential requests.
+
+The original p95 for this mixed workload was 12.15 ms. Two runs with the index measured 3.37 and 3.28 ms. The index added 4,096 bytes to this particular fixture. The server reported zero additional storage write bytes during the read workload. Tests confirmed unchanged database bytes and modification time, the correct history cursor and current evidence for the original answer at r2. Formatting, Clippy, deslop-please, **just check** (58 Rust and two Node tests) and **just walkthrough-test** passed.
+
+The benchmark uses ten HTTP readers on one machine. It excludes fixture writes, real agent sessions and browser rendering. Next, exercise competing writes and interrupted commits against the same durable walkthrough.

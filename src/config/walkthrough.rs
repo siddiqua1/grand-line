@@ -51,6 +51,8 @@ impl Walkthrough {
                event TEXT NOT NULL, choice INTEGER, observed_at INTEGER NOT NULL DEFAULT(unixepoch()),
                UNIQUE(project,revision)
              );
+             CREATE INDEX IF NOT EXISTS demo_decisions ON demo_activity(project,revision)
+               WHERE event='chosen';
              CREATE TABLE IF NOT EXISTS demo_seen(
                project TEXT PRIMARY KEY, revision INTEGER NOT NULL
              );

@@ -11,6 +11,7 @@ check:
     node --check tests/walkthrough-server.mjs
     node --check tests/bench-walkthrough.mjs
     node --check tests/bench-browser.mjs
+    node --check tests/bench-history.mjs
     cargo clippy --locked --workspace --all-targets -- -D warnings
     deslop-please --lang rust
     cargo test --locked --workspace
@@ -42,3 +43,7 @@ bench-walkthrough:
 bench-browser:
     cargo build --release --locked --target-dir target
     node --test tests/bench-browser.mjs
+
+bench-history:
+    cargo build --release --locked --target-dir target
+    node --test tests/bench-history.mjs
