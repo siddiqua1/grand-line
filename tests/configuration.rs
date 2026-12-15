@@ -1494,3 +1494,63 @@ fn start_view_survives_restart_without_advancing_a_project() {
     drop(second);
     assert_eq!(Walkthrough::open(&path).unwrap().snapshot().unwrap(), saved);
 }
+
+#[test]
+fn walkthrough_reserves_protect_used_points_and_preserve_decisions() {
+    use grand_line::config::{Action, Walkthrough};
+    use serde_json::json;
+    let ws = Workspace::new("walkthrough-reserves");
+    let path = ws.0.join("demo.sqlite");
+    let mut db = Walkthrough::open_catch_up(&path).unwrap();
+    let original = db.snapshot().unwrap();
+    let mut second = Walkthrough::open_catch_up(&path).unwrap();
+    let request = |policy: i64, provider: &str, points: u8| json!({"workspace":original["workspace"], "policy":policy, "provider":provider, "reserve":points});
+    let change = |policy, provider: &str, points| {
+        serde_json::from_value::<Action>(request(policy, provider, points)).unwrap()
+    };
+    let mut other = request(1, "codex", 35);
+    other["workspace"] = json!("wrong");
+    assert!(db.act(serde_json::from_value(other).unwrap()).is_err());
+    let mut mixed = request(1, "codex", 35);
+    mixed["command"] = json!("pause");
+    assert!(serde_json::from_value::<Action>(mixed).is_err());
+    for (provider, points) in [
+        ("codex", 86),
+        ("antigravity", 16),
+        ("pi", 1),
+        ("codex", 20),
+        ("codex", 255),
+    ] {
+        assert!(db.act(change(1, provider, points)).is_err());
+    }
+    assert_eq!(db.snapshot().unwrap(), original);
+    let full = db.act(change(1, "codex", 85)).unwrap();
+    assert_eq!(full["capacity"]["active_revision"], 2);
+    assert_eq!(
+        full["capacity"]["balances"]["codex"],
+        json!({"used":15,"reserved":85,"available":0})
+    );
+    assert!(second.act(change(1, "antigravity", 0)).is_err());
+    assert_eq!(second.snapshot().unwrap(), full);
+    let released = second.act(change(2, "antigravity", 0)).unwrap();
+    assert_eq!(
+        released["capacity"]["balances"]["antigravity"]["available"],
+        15
+    );
+    assert_eq!(
+        released["capacity"]["recent"],
+        original["capacity"]["recent"]
+    );
+    for key in ["projects", "activity", "start_view", "workspace"] {
+        assert_eq!(released[key], original[key]);
+    }
+    drop(db);
+    drop(second);
+    assert_eq!(
+        Walkthrough::open_catch_up(&path)
+            .unwrap()
+            .snapshot()
+            .unwrap(),
+        released
+    );
+}

@@ -160,7 +160,9 @@ fn handle(mut request: Request, host: &str, db: &mut Walkthrough, monitor: &mut 
     };
     let mut packet = Vec::with_capacity(body.len() + 512);
     let policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'";
+    // The entire body is in memory. Keep Content-Length even for assets over 32 KiB.
     let response = Response::from_string(body)
+        .with_chunked_threshold(usize::MAX)
         .with_status_code(status)
         .with_header(Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap())
         .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())

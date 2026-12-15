@@ -185,6 +185,59 @@ function renderFleet() {
     replacement.focus()
   }
 }
+const reserveDialog = byId('reserve')
+const provider = byId('provider')
+const points = byId('points')
+let policy
+let pendingReserve
+let reserveMessage = ''
+function previewReserve() {
+  if (!reserveDialog.open) return
+  const {used, reserved, available} = state.capacity.balances[provider.value]
+  const stale = policy !== state.capacity.active_revision
+  const valid = Number.isInteger(points.valueAsNumber) && points.valueAsNumber >= 0 && points.valueAsNumber <= 100 - used
+  const changed = points.valueAsNumber !== reserved
+  const save = byId('save-reserve')
+  const reload = byId('reload-policy')
+  provider.disabled = points.disabled = busy || stale || offline
+  reload.hidden = !stale || offline
+  save.disabled = busy || stale || offline || !valid || !changed
+  let message = reserveMessage
+  if (!byId('reload').hidden) message = 'Workspace changed. Close and reload the walkthrough.'
+  else if (offline) message = 'Connection lost. Check the current reserve after reconnecting.'
+  else if (stale) message = 'Policy changed. Current reserve is ' + reserved + '. Reload policy to edit.'
+  else if (!valid) message = 'Enter a whole number from 0 to ' + points.max + '.'
+  else if (!message) message = available + ' free → ' + (100 - used - points.valueAsNumber) + ' free'
+  const preview = byId('preview')
+  if (preview.textContent !== message) preview.textContent = message
+  preview.classList.toggle('pending', offline || stale || !valid)
+}
+function loadReserve(message = '') {
+  policy = state.capacity.active_revision
+  const pool = state.capacity.balances[provider.value]
+  points.max = 100 - pool.used
+  points.value = pool.reserved
+  byId('limit').textContent = pool.used + ' used · ' + pool.reserved + ' reserved · ' + points.max + ' maximum'
+  reserveMessage = message
+  previewReserve()
+}
+byId('edit-reserve').onclick = () => {
+  provider.replaceChildren(...Object.keys(state.capacity.balances).map(name => new Option(providerName(name), name)))
+  reserveDialog.showModal()
+  loadReserve()
+}
+byId('close-reserve').onclick = () => reserveDialog.close()
+provider.onchange = () => loadReserve()
+points.oninput = () => {
+  reserveMessage = ''
+  previewReserve()
+}
+byId('reload-policy').onclick = () => {
+  loadReserve()
+  points.focus()
+}
+byId('save-reserve').onclick = () => sync({workspace:state.workspace, provider:provider.value, policy, reserve:points.valueAsNumber})
+
 let inspected
 function workflow(project) {
   const {workflow: nodes, name, evidence, choice} = project
@@ -397,18 +450,24 @@ function pendingKey(name) {
 function remember(name, payload) {
   if (state.temporary) return
   try {
-    if (payload) sessionStorage.setItem(pendingKey(name), JSON.stringify({revision:payload.revision, command:payload.command}))
-    else sessionStorage.removeItem(pendingKey(name))
+    if (payload) {
+      const {revision, command, provider, reserve} = payload
+      sessionStorage.setItem(pendingKey(name), JSON.stringify({revision, command, provider, reserve}))
+    } else sessionStorage.removeItem(pendingKey(name))
   } catch {
     // Storage can be disabled. The in-page comparison still works.
   }
 }
 function restorePending() {
   if (state.temporary) return
-  for (const {name} of state.projects) {
+  for (const name of ['reserve', ...state.projects.map(p => p.name)]) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(pendingKey(name)))
       if (!saved) continue
+      if (name === 'reserve') {
+        if (Object.hasOwn(state.capacity.balances, saved.provider) && Number.isInteger(saved.reserve)) pendingReserve = saved
+        continue
+      }
       const {revision, command} = saved
       if (!Number.isSafeInteger(revision) || revision < 1) continue
       if (!['pause','resume','reopen','seen'].includes(command) &&
@@ -460,6 +519,8 @@ function recoveryMessage(project, submission) {
     (expected ? 'This matches your request.' : 'A different action was recorded.')
 }
 function updateControls() {
+  previewReserve()
+  byId('edit-reserve').disabled = offline || busy
   updateHistoryNotice()
   const stale = review && (review.name !== selected().name || review.revision !== selected().revision)
   const active = document.activeElement
@@ -544,7 +605,7 @@ function showState(next, background, message) {
   }
   byId('reload').hidden = true
   const opening = !state
-  const changed = opening || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
+  const changed = opening || next.capacity.active_revision !== state.capacity.active_revision || JSON.stringify(next.projects) !== JSON.stringify(state.projects)
   const recovered = offline
   if (opening) {
     initialProject = next.start_view.project
@@ -571,6 +632,15 @@ function showState(next, background, message) {
     byId('jump').disabled = false
   }
   if (opening && location.hash === '#' + review.name && document.activeElement === document.body) jumpTo('focus')
+  if (pendingReserve) {
+    const {provider: name, reserve} = pendingReserve
+    const current = state.capacity.balances[name].reserved
+    const result = current === reserve ? 'matches' : 'differs from'
+    message = providerName(name) + ' reserve of ' + current + ' ' + result + ' your request for ' + reserve + '. No retry was sent. '
+    if (reserveDialog.open) loadReserve(message)
+    pendingReserve = null
+    remember('reserve', null)
+  }
   if (changed || recovered || !background || message) {
     renderStatus(message)
   }
@@ -585,7 +655,8 @@ function renderStatus(message = '') {
 }
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return
-  const savingView = payload?.command.start_view
+  const savingView = payload?.command?.start_view
+  const savingReserve = payload?.reserve !== undefined
   const initiator = document.activeElement
   const controller = new AbortController()
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
@@ -598,7 +669,7 @@ async function sync(payload, background = false) {
     byId('status').textContent = !state ? 'Opening local workspace…' : payload ? 'Saving…' : 'Refreshing…'
   }
   try {
-    if (payload) remember(payload.project, payload)
+    if (payload) remember(payload.project || 'reserve', payload)
     let reply = payload ? await fetch('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), signal}) : await fetch('/api/state', {signal})
     const conflict = reply.status === 409
     if (conflict) reply = await fetch('/api/state', {signal})
@@ -611,23 +682,25 @@ async function sync(payload, background = false) {
     }
     if (savingView) viewConflict = conflict
     if (payload && next.workspace === payload.workspace) {
-      unresolved.delete(payload.project)
-      remember(payload.project, null)
+      if (payload.project) unresolved.delete(payload.project)
+      remember(payload.project || 'reserve', null)
     }
     const saved = next.temporary ? 'Applied for this session. ' : 'Saved locally. '
     const message = conflict ? 'Action declined. Review the latest revision. ' : payload ? saved : ''
-    showState(next, background || !!savingView, message)
+    showState(next, background || !!savingView || savingReserve, message)
+    if (savingReserve && !conflict && !offline) loadReserve(saved + 'Reserve updated at policy r' + next.capacity.active_revision + '.')
   } catch {
     if (controller.signal.aborted) return
     offline = true
-    if (payload) unresolved.set(payload.project, payload)
+    if (savingReserve) pendingReserve = payload
+    else if (payload) unresolved.set(payload.project, payload)
     if (!state) {
       const message = 'Waiting for the local workspace. Check that the server is running. Refresh now or wait for the next five-second check.'
       if (byId('status').textContent !== message) byId('status').textContent = message
       return
     }
     byId('status').textContent = payload
-      ? 'Could not confirm the action on ' + payload.project + '. No retry was sent.'
+      ? 'Could not confirm the action on ' + (payload.project || providerName(payload.provider)) + '. No retry was sent.'
       : 'Could not confirm local state. Refresh before acting.'
     renderHost()
   } finally {

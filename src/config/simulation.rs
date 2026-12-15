@@ -195,6 +195,32 @@ mod handoff;
 pub use handoff::{Base, Handoff};
 
 impl Settings {
+    /// Adjust only unspent points. Earlier allocations keep their original policy.
+    pub(super) fn set_reserve(
+        tx: &Transaction<'_>,
+        scenario: &str,
+        provider: super::Provider,
+        expected: i64,
+        reserve: u8,
+    ) -> Result<bool> {
+        let (revision, mut config) = policy(tx)?;
+        if expected != revision {
+            return Ok(false);
+        }
+        let pools = balances(tx, scenario, &config)?;
+        let Some(pool) = pools.get(provider.name()) else {
+            return Ok(false);
+        };
+        if reserve == pool.reserved || pool.used.saturating_add(reserve) > 100 {
+            return Ok(false);
+        }
+        config.provider_reserves.insert(provider, reserve);
+        Ok(tx.execute(
+        "UPDATE settings SET active=?1,revision=revision+1 WHERE id=1 AND revision=?2 AND pending IS NULL",
+        params![super::render(&config)?, revision],
+    )? == 1)
+    }
+
     /// Serialize claims and policy changes across CLI processes.
     pub fn simulate(&mut self, scenario: &str, request: Option<Claim<'_>>) -> Result<Value> {
         label(scenario)?;

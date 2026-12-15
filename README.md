@@ -32,6 +32,8 @@ If a save reply is interrupted, reload the same tab at the same address to compa
 
 Pick a project and switch to Board or Log Pose, then choose **Save start view**. New tabs at the dashboard root open that project and layout. A project link like [Relay](http://127.0.0.1:4783/#Relay) overrides the project. Open tabs keep their current view.
 
+Under **Provider capacity**, select **Adjust reserve**. Try moving Codex from 20 to 35 points. Its free balance falls from 65 to 50. **Save reserve** changes the local simulation only. Existing allocations keep their original policy and evidence. To restore the starting balance, save 20 again. A competing edit requires **Reload policy** before another change.
+
 Open **Local host** for machine capacity and Grand Line process memory and writes. Linux provides these counters. Run **just bench-walkthrough** for a release build measurement using a temporary saved database and Node. It measures the server and loopback requests, excluding browser rendering.
 
 **just bench-history** uses Node with built-in `node:sqlite` to exercise ten concurrent readers against a temporary database with 20,000 changes after one decision.

@@ -429,3 +429,11 @@ Until the first workspace snapshot arrives, the walkthrough hides empty projects
 A 320-pixel browser first reproduced an active inbox with no data. It then recovered a direct Relay link after an interrupted request, a 503 and an incomplete response. It issued only GET requests and reported no browser errors. A separate run with JavaScript disabled verified the static guidance. Formatting, Clippy, deslop-please, **just check** (61 Rust and two Node tests) and **just walkthrough-test** (12 Chromium cases and recovery) passed.
 
 Recovery requires the page assets to have loaded. If the server was down before navigation, reopen the printed address after starting it. Next, bring the existing Rust reservation workflow into the dashboard with explicit demo-only scope.
+
+## Fifty-third checkpoint · Adjust provider reserves
+
+**Provider capacity → Adjust reserve** previews the free balance for either synthetic provider. The Rust settings workflow applies the change inside the walkthrough transaction. It checks the workspace, policy revision and unspent points. Existing allocations, fallback reasons, evidence, read positions and project activity retain their original values. A stale editor keeps its draft visible and asks for a policy reload. After a lost reply, the dashboard compares the requested reserve with the current balance without repeating the command.
+
+Tests covered zero and maximum reserves, malformed and mixed actions, unavailable providers, two SQLite clients, two browser sessions, restart and both outcomes of a lost reply. A 320-pixel preview fit the dialog. The embedded script crossed 32 KiB and triggered chunked responses. The server now keeps a content length for its buffered responses, and the persistent connection test passed. Formatting, Clippy, deslop-please, **just check** (62 Rust and two Node tests) and **just walkthrough-test** (14 Chromium cases and recovery) passed.
+
+The balances are illustrative. No provider was contacted and existing work is never moved. A match after reconnect cannot establish which tab saved the value. Next, expose the effect of reserves on future routing through the same local allocation rules without actually claiming work.

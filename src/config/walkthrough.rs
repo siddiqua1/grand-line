@@ -20,19 +20,30 @@ pub struct ActionConflict;
 
 impl std::fmt::Display for ActionConflict {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Action unavailable for this workspace or project revision")
+        f.write_str("Action unavailable for this workspace, project or policy revision")
     }
 }
 
 impl std::error::Error for ActionConflict {}
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Action {
-    workspace: String,
-    project: String,
-    revision: i64,
-    command: Command,
+pub struct Action(Change);
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Change {
+    Project {
+        workspace: String,
+        project: String,
+        revision: i64,
+        command: Command,
+    },
+    Reserve {
+        workspace: String,
+        provider: super::Provider,
+        policy: i64,
+        reserve: u8,
+    },
 }
 
 #[derive(Deserialize)]
@@ -191,16 +202,28 @@ impl Walkthrough {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let Action {
-            workspace,
-            project,
-            revision,
-            command,
-        } = action;
-        if workspace != workspace_id(&tx)? || !PROJECTS.contains(&project.as_str()) {
-            return Err(ActionConflict.into());
+        let id = workspace_id(&tx)?;
+        match action.0 {
+            Change::Project {
+                workspace,
+                project,
+                revision,
+                command,
+            } if workspace == id && PROJECTS.contains(&project.as_str()) => {
+                apply(&tx, &project, revision, command)?;
+            }
+            Change::Reserve {
+                workspace,
+                provider,
+                policy,
+                reserve,
+            } if workspace == id => {
+                if !Settings::set_reserve(&tx, SCENARIO, provider, policy, reserve)? {
+                    return Err(ActionConflict.into());
+                }
+            }
+            _ => return Err(ActionConflict.into()),
         }
-        apply(&tx, &project, revision, command)?;
         let result = snapshot(&tx, self.catch_up)?;
         tx.commit()?;
         Ok(result)

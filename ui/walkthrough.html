@@ -24,11 +24,20 @@
 <aside>
 <section id="decisions" tabindex="-1" aria-labelledby="inbox-title"><h2 id="inbox-title">Decision inbox</h2><ol id="inbox"></ol></section>
 <section><h2>Recent changes</h2><ol id="activity"></ol></section>
-<section><h2>Provider capacity</h2><p>Simulated points per 100</p><div id="capacity"></div></section>
+<section><h2>Provider capacity</h2><p>Simulated points per 100</p><div id="capacity"></div><button id="edit-reserve" aria-haspopup="dialog">Adjust reserve</button></section>
 </aside>
 </div>
 </div>
 </main>
+<dialog id="reserve" aria-labelledby="reserve-title">
+<div class="row"><h2 id="reserve-title">Adjust reserve</h2><button id="close-reserve">Close</button></div>
+<p>Simulated points only. Existing allocations stay in place.</p>
+<label for="provider">Provider</label><select id="provider" autofocus></select>
+<label>Reserved points<input id="points" type="number" inputmode="numeric" min="0" step="1" required aria-describedby="limit"></label>
+<small id="limit"></small>
+<p id="preview" role="status"></p>
+<div class="row"><button id="save-reserve">Save reserve</button><button id="reload-policy" hidden>Reload policy</button></div>
+</dialog>
 <dialog id="metrics" aria-labelledby="metrics-title">
 <div class="row"><h2 id="metrics-title">Local host</h2><button id="close-metrics" autofocus>Close</button></div>
 <p id="metrics-status"></p>
