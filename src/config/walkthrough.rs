@@ -10,6 +10,12 @@ mod checks;
 const SCENARIO: &str = "walkthrough";
 const PROJECTS: [&str; 3] = ["Atlas", "Relay", "Prism"];
 
+#[derive(PartialEq, Eq)]
+pub enum History {
+    All,
+    Decisions,
+}
+
 pub struct Walkthrough {
     db: rusqlite::Connection,
     catch_up: bool,
@@ -190,20 +196,34 @@ impl Walkthrough {
     }
 
     /// Inclusive revision cursor keeps older pages stable as new actions arrive.
-    pub fn history(&mut self, project: &str, through: i64) -> Result<Value> {
+    pub fn history(&mut self, project: &str, through: i64, mode: History) -> Result<Value> {
         if !PROJECTS.contains(&project) || through < 1 {
             return Err("Invalid history cursor".into());
         }
         let tx = self.db.transaction()?;
         let workspace = workspace_id(&tx)?;
-        let rows = tx
-            .prepare_cached(
+        // A fixed predicate lets SQLite use the partial index on chosen events.
+        let filter = if mode == History::Decisions {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM demo_activity WHERE project=?1 AND revision=?2)",
+                params![project, through],
+                |row| row.get(0),
+            )?;
+            if !exists {
+                return Err("Unknown history revision".into());
+            }
+            "AND a.event='chosen'"
+        } else {
+            ""
+        };
+        let mut rows = tx
+            .prepare_cached(&format!(
                 "SELECT a.revision,a.event,a.choice,a.observed_at,e.result
              FROM demo_activity a
              LEFT JOIN demo_evidence e ON e.project=a.project AND e.decision=a.revision
                 AND e.choice=a.choice AND e.contract=?3
-             WHERE a.project=?1 AND a.revision<=?2 ORDER BY a.revision DESC LIMIT 10",
-            )?
+             WHERE a.project=?1 AND a.revision<=?2 {filter} ORDER BY a.revision DESC LIMIT 11",
+            ))?
             .query_map(params![project, through, checks::CONTRACT], |row| {
                 let choice: Option<u8> = row.get(2)?;
                 let evidence = validated_result(project, choice, row.get(4)?);
@@ -213,14 +233,17 @@ impl Walkthrough {
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        if rows
-            .first()
-            .is_none_or(|event| event["revision"] != through)
+        if mode == History::All
+            && rows
+                .first()
+                .is_none_or(|event| event["revision"] != through)
         {
             return Err("Unknown history revision".into());
         }
+        let next = rows.get(10).and_then(|row| row["revision"].as_i64());
+        rows.truncate(10);
         tx.commit()?;
-        Ok(json!({"workspace":workspace,"events":rows}))
+        Ok(json!({"workspace":workspace,"events":rows,"next":next}))
     }
 
     pub fn act(&mut self, action: Action) -> Result<Value> {

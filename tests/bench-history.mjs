@@ -46,13 +46,19 @@ test('ten concurrent readers with a long gap since the last decision', {timeout:
   const times = []
   const run = async index => {
     for (let i = 0; i < 25; i++) {
-      const history = index % 2 === 0
+      const decisions = index % 3 === 0
+      const history = index % 3 === 1
       const cursor = 20002 - 800 * i
       const start = performance.now()
-      const result = await get(origin, history ? '/api/history/Atlas/' + cursor : '/api/state')
+      const result = await get(origin, history || decisions ? '/api/history/Atlas/' + cursor + (decisions ? '/decisions' : '') : '/api/state')
       times.push(performance.now() - start)
       assert.equal(result.workspace, workspace)
-      if (history) {
+      if (decisions) {
+        assert.equal(result.events.length, 1)
+        assert.equal(result.events[0].revision, 2)
+        assert.equal(result.events[0].evidence.passed, true)
+        assert.equal(result.next, null)
+      } else if (history) {
         assert.equal(result.events.length, 10)
         assert.equal(result.events[0].revision, cursor)
       } else {

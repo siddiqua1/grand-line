@@ -1,6 +1,6 @@
 //! Loopback-only controls for the disposable walkthrough workspace.
 use crate::{Outcome, host::Monitor};
-use grand_line::config::{ActionConflict, Walkthrough};
+use grand_line::config::{ActionConflict, History, Walkthrough};
 use std::{
     io::{Read, Write},
     path::Path,
@@ -123,8 +123,12 @@ fn route(
                 .ok_or(400u16)?
                 .split_once('/')
                 .ok_or(400u16)?;
+            let (cursor, mode) = match through.strip_suffix("/decisions") {
+                Some(cursor) => (cursor, History::Decisions),
+                None => (through, History::All),
+            };
             let page = db
-                .history(name, through.parse().map_err(|_| 400u16)?)
+                .history(name, cursor.parse().map_err(|_| 400u16)?, mode)
                 .map_err(|_| 404u16)?;
             return Ok(("application/json", page.to_string()));
         }

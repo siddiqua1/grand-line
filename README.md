@@ -30,7 +30,7 @@ The server listens on loopback. Local host readings are real. Projects, agent wo
 
 If a save reply is interrupted, reload the same tab at the same address to compare the request with saved history. The dashboard never resends it automatically. Saved modes keep one pending revision and command per project in browser session storage until answered, dismissed or superseded. Scratch mode and browsers with storage disabled can compare only while the page stays open.
 
-In **Recent changes**, choose **Inspect** beside a revision to open its history and any saved checks. The heading shows how far back you are looking. Closing history keeps the current project and reading position unchanged.
+In **Recent changes**, choose **Inspect** beside a revision to open its history and any saved checks. The heading shows how far back you are looking. Use **Decisions only** in History to compare previous choices and checks without paging through pauses and resumes. Closing history keeps the current project and reading position unchanged.
 
 Pick a project and switch to Board or Log Pose, then choose **Save start view**. New tabs at the dashboard root open that project and layout. A project link like [Relay](http://127.0.0.1:4783/#Relay) overrides the project. Open tabs keep their current view.
 

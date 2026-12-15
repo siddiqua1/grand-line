@@ -387,18 +387,25 @@ function updateHistoryNotice() {
   const notice = byId('history-notice')
   if (notice.textContent !== message) notice.textContent = message
 }
-async function historyPage(workspace, name, through, signal) {
-  const reply = await fetch('/api/history/' + name + '/' + through, {signal})
+async function historyPage(workspace, name, through, signal, decisions = false) {
+  const suffix = decisions ? '/decisions' : ''
+  const reply = await fetch('/api/history/' + name + '/' + through + suffix, {signal})
   if (!reply.ok) throw Error()
   const data = await reply.json()
-  if (data.workspace !== workspace || data.events[0]?.revision !== through) throw Error()
-  return data.events
+  if (data.workspace !== workspace || !Array.isArray(data.events)) throw Error()
+  if (decisions) {
+    if (data.events.some(row => row.event !== 'chosen' || row.revision > through)) throw Error()
+  } else if (data.events[0]?.revision !== through) throw Error()
+  return data
 }
 function openHistory(project, change) {
   const dialog = byId('history')
   const controller = new AbortController()
   const workspace = state.workspace
   const through = change?.revision ?? project.revision
+  const filter = byId('decisions-only')
+  let filtered = false
+  filter.setAttribute('aria-pressed', 'false')
   const pages = [through]
   let page = 0
   const events = byId('events')
@@ -418,38 +425,45 @@ function openHistory(project, change) {
   dialog.dataset.revision = through
   dialog.showModal()
   updateHistoryNotice()
-  async function load(index) {
+  async function load(index, decisions = filtered) {
     const status = byId('page-status')
     const older = byId('older')
     const newer = byId('newer')
     retry.hidden = true
-    older.disabled = newer.disabled = true
+    filter.disabled = older.disabled = newer.disabled = true
     status.textContent = 'Loading changes…'
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
-      const rows = await historyPage(workspace, project.name, pages[index], signal)
+      const {events:rows, next} = await historyPage(workspace, project.name, pages[index], signal, decisions)
       if (controller.signal.aborted) return
       page = index
-      const last = rows.at(-1).revision
+      filtered = decisions
+      filter.setAttribute('aria-pressed', String(filtered))
+      const last = rows.at(-1)?.revision
       events.replaceChildren(...rows.map(event => historyRow(project, event)))
-      if (change && page === 0) {
+      if (change && page === 0 && rows[0]?.revision === through) {
         const detail = events.querySelector('li:first-child details')
         if (detail) detail.open = true
       }
       events.scrollTop = 0
       if (document.activeElement === document.body) events.focus({preventScroll:true})
-      status.textContent = 'Showing r' + pages[page] + ' through r' + last
-      pages[page + 1] = last - 1
-      older.disabled = last === 1
+      status.textContent = !rows.length ? 'No decisions through r' + through :
+        filtered && rows.length === 1 ? 'Decision r' + last :
+        (filtered ? 'Decisions r' : 'Showing r') + rows[0].revision + ' through r' + last
+      pages[page + 1] = next
+      older.disabled = next == null
       newer.disabled = page === 0
     } catch {
       if (controller.signal.aborted) return
       status.textContent = 'Could not load through r' + pages[index] + '.'
-      retry.onclick = () => load(index)
+      retry.onclick = () => load(index, decisions)
       retry.hidden = false
       if (document.activeElement === document.body) retry.focus()
+    } finally {
+      if (!controller.signal.aborted) filter.disabled = false
     }
   }
+  filter.onclick = () => load(0, !filtered)
   byId('older').onclick = () => load(page + 1)
   byId('newer').onclick = () => load(page - 1)
   load(0)
@@ -563,8 +577,8 @@ async function recoverEvent(submission, background) {
   if (submission.event || (background && submission.failed)) return
   submission.checking = true
   try {
-    const rows = await historyPage(workspace, project, through, AbortSignal.timeout(5000))
-    submission.event = rows[0]
+    const {events} = await historyPage(workspace, project, through, AbortSignal.timeout(5000))
+    submission.event = events[0]
   } catch {
     submission.failed = true
   } finally {

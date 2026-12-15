@@ -473,3 +473,11 @@ Two disposable 100-action trials per SQLite journal mode measured 40,960 process
 **Recent changes** keeps the project link and adds **Inspect** for the exact revision. History opens with that revision’s saved checks expanded and shows the current project status separately. On a 320-pixel viewport a reader inspected Relay’s failed r2 after a passing r4, saw another tab pause it at r5, then returned by keyboard to the same change. Prism’s evidence remained open and Relay’s unread count included every update.
 
 Formatting, Clippy, deslop-please, **just check** (63 Rust and two Node tests) and **just walkthrough-test** (18 browser and two recovery tests) passed. The ten-minute run above preceded the new controls. **just soak-browser 1** passed on the updated release build with 460 nodes and 63 listeners per page after two changes. Next, verify keyboard return after the inspected item leaves the five most recent changes and check small-screen layout under long revision numbers.
+
+## Fifty-ninth checkpoint · Decision history
+
+Open **History** and switch on **Decisions only**. Rust selects up to ten choices per page under the same revision limit and evidence checks as full history. New changes stay outside the review. Turning the filter off returns to the first full page at the original revision. Nothing is marked read.
+
+At 320 pixels wide Chromium kept the selected evidence open after the activity rolled out of the five visible changes and returned focus to **Recent changes** on close. Filter tests covered no decisions, multiple pages, failed loads and retry, a newer choice arriving mid-review, and unchanged unread counts. A separate disposable Relay session showed r2 under r20002 with no horizontal overflow at 320×568 or 568×320. Small screens still require vertical scrolling for expanded evidence.
+
+Formatting, Clippy, deslop-please, **just check** (64 Rust and two Node tests), **just walkthrough-test** (19 Chromium and two recovery tests) and **just bench-history** passed. The final release run mixed 250 requests across ten readers. Filtered requests found r2 across 20,000 subsequent changes in one page. Overall p95 was 4.01 ms with zero measured server writes. Next, measure sustained resource use on the integrated build and verify that cross-tab changes cannot silently replace a pinned review.

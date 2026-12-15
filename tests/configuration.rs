@@ -1,3 +1,4 @@
+use grand_line::config::History;
 use serde_json::Value;
 use std::{
     fs,
@@ -1354,9 +1355,9 @@ fn walkthrough_checks_are_bound_to_the_answer_and_contract() {
     assert_eq!(report["projects"][1]["workflow"][2]["state"], "expired");
     assert_eq!(report["projects"][1]["workflow"][4]["state"], "blocked");
     assert_eq!(report["projects"][2]["evidence"]["passed"], true);
-    assert!(db.history("Relay", 4).unwrap()["events"][0]["evidence"].is_null());
-    assert!(db.history("Atlas", 4).unwrap()["events"][0]["evidence"].is_null());
-    let history = db.history("Prism", 4).unwrap();
+    assert!(db.history("Relay", 4, History::All).unwrap()["events"][0]["evidence"].is_null());
+    assert!(db.history("Atlas", 4, History::All).unwrap()["events"][0]["evidence"].is_null());
+    let history = db.history("Prism", 4, History::All).unwrap();
     assert_eq!(history["events"][0]["evidence"]["passed"], true);
     assert_eq!(history["events"][2]["evidence"]["passed"], false);
 }
@@ -1393,16 +1394,16 @@ fn reading_one_project_cannot_hide_later_or_unrelated_work() {
     assert_eq!(report["activity"].as_array().unwrap().len(), 32);
     assert_eq!(report["projects"][0]["unread"], 36);
     assert_eq!(report["projects"][1]["latest"], "prototype");
-    assert!(db.history("Atlas", 38).is_err());
-    assert!(db.history("Atlas", 0).is_err());
-    assert!(db.history("Unknown", 1).is_err());
+    assert!(db.history("Atlas", 38, History::All).is_err());
+    assert!(db.history("Atlas", 0, History::All).is_err());
+    assert!(db.history("Unknown", 1, History::All).is_err());
     assert_eq!(
-        db.history("Relay", 1).unwrap()["events"][0]["event"],
+        db.history("Relay", 1, History::All).unwrap()["events"][0]["event"],
         "prototype"
     );
     let mut revisions = Vec::new();
     for through in [37, 27, 17, 7] {
-        let page = db.history("Atlas", through).unwrap();
+        let page = db.history("Atlas", through, History::All).unwrap();
         assert_eq!(page["workspace"], workspace);
         let events = page["events"].as_array().unwrap();
         assert!(events.len() <= 10);
@@ -1618,4 +1619,48 @@ fn routing_preview_matches_claims_without_mutating_the_workspace() {
             assert_eq!(preview["route"]["fallback"], decision["fallback"]);
         }
     }
+}
+
+#[test]
+fn decision_pages_skip_activity_without_losing_the_pinned_revision() {
+    use grand_line::config::Walkthrough;
+    use serde_json::json;
+    let ws = Workspace::new("decision-pages");
+    let mut db = Walkthrough::open(&ws.0.join("demo.sqlite")).unwrap();
+    let workspace = db.snapshot().unwrap()["workspace"].clone();
+    for revision in 1..=23 {
+        let command = if revision % 2 == 1 {
+            json!({"choose":(revision / 2) % 2})
+        } else {
+            json!("reopen")
+        };
+        db.act(
+            serde_json::from_value(json!({
+                "workspace":workspace, "project":"Relay", "revision":revision, "command":command
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+    let before = db.snapshot().unwrap();
+    let page = db.history("Relay", 23, History::Decisions).unwrap();
+    let rows = page["events"].as_array().unwrap();
+    assert_eq!(rows.len(), 10);
+    for (index, row) in rows.iter().enumerate() {
+        assert_eq!(row["revision"], 22 - 2 * index);
+        assert_eq!(row["event"], "chosen");
+        assert_eq!(row["evidence"]["passed"], index % 2 == 0);
+    }
+    assert_eq!(page["next"], 2);
+    let oldest = db.history("Relay", 2, History::Decisions).unwrap();
+    assert_eq!(oldest["events"].as_array().unwrap().len(), 1);
+    assert_eq!(oldest["events"][0]["revision"], 2);
+    assert!(oldest["next"].is_null());
+    assert_eq!(
+        db.history("Atlas", 1, History::Decisions).unwrap()["events"],
+        json!([])
+    );
+    assert!(db.history("Relay", 25, History::Decisions).is_err());
+    assert!(db.history("Unknown", 1, History::Decisions).is_err());
+    assert_eq!(db.snapshot().unwrap(), before);
 }
