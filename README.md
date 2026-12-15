@@ -28,6 +28,8 @@ Run **just walkthrough** (or **cargo run --locked -- walkthrough**) from this ch
 
 The server listens on loopback. Local host readings are real. Projects, agent work and provider points are fictional. Demo decisions, sample evidence and activity are saved in the dedicated `grand-line-walkthrough.sqlite` workspace. No harness starts. For a fresh run use **just walkthrough-scratch** (or **cargo run --locked -- walkthrough --scratch**). This keeps changes in memory until the server exits. Your saved walkthrough remains untouched.
 
+After three failed automatic checks, a visible tab checks roughly every 30 seconds. **Check connection** tries immediately. Returning to a visible tab also checks the server. Reconnecting preserves the open review. Select **Review latest** if the decision changed while you were away.
+
 If a save reply is interrupted, reload the same tab at the same address to compare the request with saved history. The dashboard never resends it automatically. Saved modes keep one pending revision and command per project in browser session storage until answered, dismissed or superseded. Scratch mode and browsers with storage disabled can compare only while the page stays open.
 
 In **Recent changes**, choose **Inspect** beside a revision to open its history and any saved checks. The heading shows how far back you are looking. Use **Decisions only** in History to compare previous choices and checks without paging through pauses and resumes. Closing history keeps the current project and reading position unchanged.

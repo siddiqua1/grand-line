@@ -1284,3 +1284,60 @@ test('a delayed save in one project leaves another project’s review pinned', {
   await reader.getByText('Relay · r4').waitFor()
   await reader.getByText('2 of 2 checks passed').waitFor()
 })
+
+test('offline checks slow down and reconnect preserves the original evidence', {timeout:15000}, async t => {
+  const {cwd,start} = walkthroughServer(t, 'debug')
+  const {origin} = await start(cwd, '--catch-up')
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const reader = await browser.newPage({viewport:{width:390,height:844}})
+  const writer = await browser.newPage()
+  reader.setDefaultTimeout(3000)
+  writer.setDefaultTimeout(3000)
+  await reader.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await reader.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await reader.goto(origin + '/#Relay')
+  await reader.getByRole('button', {name:'Log Pose'}).click()
+  await reader.getByRole('button', {name:'Sample result blocked'}).click()
+  const attempts = []
+  let disconnected = true
+  await reader.route('**/api/state', route => {
+    attempts.push(route.request().headers()['x-grand-line-version'])
+    return disconnected ? route.fulfill({status:503}) : route.continue()
+  })
+  const poll = async ms => {
+    const response = reader.waitForResponse(origin + '/api/state')
+    await reader.clock.fastForward(ms)
+    await (await response).finished()
+  }
+  for (let i = 0; i < 3; i++) await poll(5000)
+  await reader.getByRole('button', {name:'Check connection'}).waitFor()
+  await reader.clock.runFor(25000)
+  assert.equal(attempts.length, 3)
+  await poll(5000)
+  assert.equal(attempts.length, 4)
+  assert.ok(await reader.getByRole('button', {name:'Reopen decision'}).isDisabled())
+  await writer.goto(origin + '/#Relay')
+  await writer.getByRole('button', {name:'Reopen decision'}).click()
+  await writer.getByRole('button', {name:/30 seconds/}).click()
+  await writer.getByText('2 of 2 checks passed').waitFor()
+  disconnected = false
+  await reader.getByRole('button', {name:'Check connection'}).click()
+  await reader.getByRole('button', {name:'Review latest'}).waitFor()
+  assert.equal(attempts.length, 5)
+  assert.equal(attempts.at(-1), undefined)
+  await reader.getByText('Blocked by 25 s outage').waitFor()
+  await reader.getByRole('button', {name:'Review latest'}).click()
+  await reader.getByText('2 of 2 checks passed').waitFor()
+  await poll(5000)
+  assert.ok(attempts.at(-1))
+
+  disconnected = true
+  for (let i = 0; i < 3; i++) await poll(5000)
+  await reader.getByRole('button', {name:'Check connection'}).waitFor()
+  disconnected = false
+  await reader.evaluate(() => window.dispatchEvent(new Event('online')))
+  await reader.getByText(/Auto-refresh on/).waitFor()
+  assert.equal(attempts.at(-1), undefined)
+  assert.ok(await reader.getByRole('button', {name:'Reopen decision'}).isEnabled())
+})

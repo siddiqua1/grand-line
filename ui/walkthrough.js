@@ -690,6 +690,8 @@ byId('host').onclick = () => {
 }
 byId('close-metrics').onclick = () => byId('metrics').close()
 let poll
+let failedReads = 0
+let nextPoll = 0
 function showState(next, background, message) {
   if (state && state.workspace !== next.workspace) {
     offline = true
@@ -750,6 +752,7 @@ function renderStatus(message = '') {
 }
 async function sync(payload, background = false) {
   if (busy || (background && (poll || document.hidden))) return
+  const started = performance.now()
   const version = background && !offline && state?.version
   let unchanged = false
   const savingView = payload?.command?.start_view
@@ -794,16 +797,22 @@ async function sync(payload, background = false) {
     const saved = next.temporary ? 'Applied for this session. ' : 'Saved locally. '
     const message = conflict ? 'Action declined. Review the latest revision. ' : payload ? saved : ''
     const switchedProject = payload?.project && payload.project !== review?.name
-    const preserveReview = background || !!savingView || savingReserve || switchedProject
+    const preserveReview = offline || background || !!savingView || savingReserve || switchedProject
     showState(next, preserveReview, switchedProject ? payload.project + ' · ' + message : message)
+    failedReads = 0
+    nextPoll = 0
     if (savingReserve && !conflict && !offline) loadReserve(saved + 'Reserve updated at policy r' + next.capacity.active_revision + '.')
   } catch {
     if (controller.signal.aborted) return
     offline = true
+    if (background) {
+      failedReads++
+      if (failedReads >= 3) nextPoll = started + 30000
+    }
     if (savingReserve) pendingReserve = payload
     else if (payload) unresolved.set(payload.project, payload)
     if (!state) {
-      const message = 'Waiting for the local workspace. Check that the server is running. Refresh now or wait for the next five-second check.'
+      const message = 'Waiting for the local workspace. Check that the server is running. Refresh now or wait for the next automatic check.'
       if (byId('status').textContent !== message) byId('status').textContent = message
       return
     }
@@ -859,5 +868,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) poll?.abort()
   else sync(null, true)
 })
-setInterval(() => sync(null, true), 5000)
+window.addEventListener('online', () => {
+  if (offline) sync(null, true)
+})
+setInterval(() => {
+  if (performance.now() >= nextPoll) sync(null, true)
+}, 5000)
 sync()
